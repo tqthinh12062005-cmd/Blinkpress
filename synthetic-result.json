@@ -1,0 +1,25 @@
+{
+  "source": "MediaPipe on a drawn face, fixed synthetic fixture",
+  "check": "SmartSpectra protobuf codec and Blinkpress adapter + switch",
+  "cameraUsed": false,
+  "liveSmartSpectraDetection": false,
+  "sampleCount": 400,
+  "pulseMs": [
+    3840,
+    4600,
+    8000,
+    8760,
+    12160,
+    12920
+  ],
+  "holdMs": [
+    3840,
+    8000,
+    12160
+  ],
+  "chooseMs": [
+    4600,
+    8760,
+    12920
+  ]
+}

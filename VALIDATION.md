@@ -18,6 +18,43 @@ Nine additional Chromium scenarios used simulated authorization, a test credenti
 
 The browser checks ran separately from `npm test`. The public replay uses previously recorded eye-tracker events. A successful test, a replay or a Paired filename alone cannot verify SmartSpectra on a physical camera.
 
+## Reproduce the synthetic demo
+
+[Watch the film](https://blinkpress-studio.pairedravioli32.chatgpt.site/demo/) · [Input trace](synthetic-frames.json) · [Expected output](synthetic-result.json)
+
+The illustrated film visualizes two offline checks. Neither requires a camera, an API key or a person. Use the repository root on a supported desktop with Node 24. Installation requires internet access.
+
+### Check the messages and controls
+
+```sh
+npm ci --ignore-scripts
+node trace-check.cjs
+```
+
+[The test](trace-check.cjs) sends a fixed 16-second trace through the SmartSpectra 3.5.0 protobuf encoder, the decoder in [sensor.cjs](sensor.cjs) and the [BlinkSwitch](input.js) used by the game. It compares all 400 timestamped samples and checks the actions. The clock starts at 1,000 ms and advances by 40 ms per frame. Each true value is one pulse on reopening.
+
+| Pair | Hold (ms) | Confirm (ms) | Interval | Illustrated outcome |
+| --- | ---: | ---: | ---: | --- |
+| 1 | 3,840 | 4,600 | 760 ms | Balloon |
+| 2 | 8,000 | 8,760 | 760 ms | Flower |
+| 3 | 12,160 | 12,920 | 760 ms | Whale |
+
+The test provides the SDK callbacks, valid status and stable tracking as controlled inputs. It checks message compatibility and switch timing. It does not start a native camera session or measure SmartSpectra detection accuracy. The film pairs the observed hold and confirmation times with the illustrated story. It is an animation, and the scene selection is separate from the automated assertions.
+
+### Repeat the drawing measurement
+
+With Python and a virtual environment active, run
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python check-drawing.py
+```
+
+To use a locally installed Chromium, set the `CHROMIUM` environment variable to its executable path. The [checker](check-drawing.py) opens [Blinkpress-Local.html](Blinkpress-Local.html) in an offline browser context. It draws a fictional face using [drawn-face.js](drawn-face.js), warms up for ten frames and measures 400 more at 25 frames per second. MediaPipe supplies the two eye scores. The Local edition turns a closure and reopening into a pulse. The checker compares the resulting timestamps and pulse flags with the input trace. The browser and model may affect the result.
+
+Both checks passed on the development machine. The public film has English captions and a text description. The original eye-tracker replay is a separate recording with a different data source.
+
 ## Automated coverage
 
 Use Node 24 and run `npm ci --ignore-scripts`, `npm run doctor` and `npm test`. The tests deliberately keep the camera and Presage service out of the test environment. They establish software behavior. Sensor accuracy requires a separate evaluation.
