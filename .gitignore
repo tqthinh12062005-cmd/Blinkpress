@@ -1,0 +1,8 @@
+node_modules/
+.env*
+*.key
+*.log
+*.mp4
+*.webm
+*.mov
+.DS_Store

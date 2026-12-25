@@ -1,0 +1,13 @@
+{
+  "name": "blinkpress",
+  "version": "1.0.0",
+  "description": "A hands-free print studio powered by Presage SmartSpectra",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.cjs",
+    "test": "node --test input.test.cjs sensor.test.cjs server.test.cjs",
+    "doctor": "node doctor.cjs"
+  },
+  "dependencies": { "@smartspectra/node-sdk": "3.5.0" }
+}

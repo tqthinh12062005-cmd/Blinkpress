@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f3e9">
+<title>Blinkpress · The Night Post</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="top wrap">
+  <div class="brand"><svg viewBox="0 0 56 42" aria-hidden="true" width="49" height="40"><path d="M1 22Q28 -12 55 22Q28 54 1 22Z" fill="#dc492c"/><circle cx="28" cy="22" r="10" fill="#102b35"/><path d="M28 15Q29 21 34 22Q29 23 28 29Q27 23 22 22Q27 21 28 15" fill="#fff3d4"/><path d="M16 9l-4-5M28 5V0M40 9l4-5" stroke="#102b35" stroke-width="2.4"/></svg>Blinkpress</div>
+  <nav aria-label="Studio"><button id="help">How to play</button><button id="tune">Settings</button>
+  <button id="camera" class="primary"><svg width="20" height="18" viewBox="0 0 22 18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="1" y="3" width="13" height="12" rx="2"/><path d="M14 7L21 3V15L14 11Z"/></g></svg><span id="camText">Use camera</span></button></nav>
+</div></header>
+<main class="wrap">
+ <div class="mast">
+  <div><div class="eyebrow"><span class="cross">*</span> Hands-free comic studio</div><h1>The Night Post</h1></div>
+  <p id="intro">A cat, a spark, and a very late delivery. <br>Pick three twists to print your own comic.</p>
+ </div>
+ <div class="layout">
+  <section class="left" aria-label="Story illustration">
+   <div class="print"><canvas id="scene" width="1440" height="960" role="img" aria-label="Pip the cat finds a golden spark on a roof."></canvas></div>
+   <div class="under"><span id="edition">Panel 1 of 4</span><div id="steps" aria-hidden="true"></div><button id="undo" disabled>↶ &nbsp;Undo</button></div>
+   <div id="alt" class="sr" aria-live="polite"></div>
+  </section>
+  <section class="right" aria-label="Story choices">
+   <div class="meta"><strong id="number">Choice 01 / 03</strong><button id="pause" aria-pressed="false">Pause scan</button></div>
+   <h2 id="question"></h2>
+   <div id="options"></div>
+   <div id="signal">
+    <div class="tools"><span id="source">Camera off</span><span id="count">Practice</span></div>
+    <p id="action"></p><div id="traceBox" hidden><canvas id="trace" width="680" height="58" aria-label="Recent blink samples"></canvas><div class="tools"><code>face.blinking.detected</code><b id="bit">—</b></div></div>
+    <div id="liveTools" hidden><button id="record">Record demo</button><button id="restart">Reset story</button></div>
+    <p id="message" role="status" hidden></p>
+   </div>
+   <span id="reader" class="sr" role="status"></span>
+  </section>
+ </div>
+ <footer><span>Powered by <strong>Presage SmartSpectra</strong> · Blink input</span><button id="privacy">Consent &amp; data</button></footer>
+</main>
+<dialog id="instructions" aria-labelledby="ht"><button class="x" aria-label="Close">×</button><h2 id="ht">Six blinks, one comic.</h2>
+<p>Help Pip deliver the last spark of daylight. The marker moves through the choices and loops back. There’s no score or deadline.</p>
+<ol><li><b>Watch for your choice.</b> Blink once to hold it in place.</li><li><b>Blink again</b> within the confirmation window to print that panel. Let the window expire to cancel. Natural blinks can also trigger a hold.</li><li><b>Change your mind?</b> Pick Undo on the next pass. After three choices, save your comic as a PNG.</li></ol>
+<p>In camera-free practice, press <kbd>Space</kbd> twice to rehearse a pair. Press <kbd>Enter</kbd> on the page to select in one step with a switch. Or click any option. Arrow keys step through choices. Buttons keep normal keyboard controls when focused. Press <kbd>Esc</kbd> to end live input, or close an open dialog.</p>
+<p>Settings lets you slow the scan or adjust the time for a second blink. Use whichever input feels comfortable. You can finish a story with the camera off.</p><button class="primary done">Got it</button></dialog>
+<dialog id="settings" aria-labelledby="st"><button class="x" aria-label="Close">×</button><h2 id="st">Your pace</h2>
+<label>Time per choice<select id="speed"><option value="2000">2 seconds</option><option value="3200" selected>3.2 seconds</option><option value="5000">5 seconds</option><option value="8000">8 seconds</option></select></label>
+<label>Second blink within<select id="window"><option value="700">0.7 seconds</option><option value="1050" selected>1.05 seconds</option><option value="1450">1.45 seconds</option><option value="1900">1.9 seconds</option></select></label>
+<label class="check"><input type="checkbox" id="reduce">Hide moving progress bars</label>
+<label class="check"><input type="checkbox" id="announce">Announce scanning choices to a screen reader</label>
+<p>Settings last until you reload. Pair timing applies to blinks and practice taps. If two blinks are uncomfortable, select with Enter, a switch mapped to Enter or a click.</p>
+<button class="primary done">Back to story</button></dialog>
+<dialog id="consent" aria-labelledby="ct"><button class="x" aria-label="Close">×</button>
+<div class="eyebrow">SmartSpectra · Adults only</div><h2 id="ct">Before the camera starts</h2>
+<p>Only continue for yourself, alone in frame, with a steady, well-lit camera. Starting live resets your current story. The local Node app uses the default webcam for blink detection. Your OS may ask for access. No microphone or face preview.</p>
+<p><b>On this device.</b> Images and face data stay on device under Presage’s policy. Blinkpress sends blink flags, times and status to this local tab, uses memory only and clears signal history on stop. The story stays until reset or reload. PNGs contain art and captions. Optional recordings contain blink data. Delete saved files yourself.</p>
+<p><b>Presage in the US.</b> Diagnostic telemetry is off. Authentication, model delivery and usage logging still involve credentials, device identifiers, IP and session metadata. Presage describes automatic AI Insights with Anthropic for derived measurements, excluding face data. It cannot be disabled. This app requests only blinks, sends no prompts and uses no Insights.</p>
+<details><summary>Retention, deletion and service terms</summary>
+<p>Presage may keep Insights for the account lifetime plus up to 60 days, usage/logs up to 365 days, backups up to 90 days, audit records up to seven years and de-identified data indefinitely. Exceptions apply. Contact support@presagetech.com for deletion. See <a target="_blank" rel="noopener noreferrer" href="https://presagetech.com/legal/privacy-policy#b">SDK privacy policy</a> and <a target="_blank" rel="noopener noreferrer" href="https://presagetech.com/docs/smartspectra-sdk/telemetry-and-privacy">telemetry</a>. Live input may use account credits.</p></details>
+<p>To withdraw, click <b>Stop camera</b>, choose it with a blink pair or press Esc outside dialogs. Changing tabs ends capture. No change to data already processed. The camera session times out after five minutes.</p>
+<div id="previewNote" hidden><p><strong>Offline edition.</strong> For live play, run the Blinkpress project with <code>npm start</code> and open its local address.</p></div>
+<form id="grant" autocomplete="off"><label>Presage API key<input required type="password" id="key" autocomplete="off" maxlength="2048" placeholder="For this session only"></label>
+<label class="check"><input type="checkbox" id="agree" required>I’m 18 or older. I consent to camera use and SDK processing as described.</label>
+<button class="primary" type="submit">Start live camera</button></form>
+<button class="done secondary">Stay camera-free</button>
+</dialog>
+<dialog id="recordAsk" aria-labelledby="rt"><button class="x" aria-label="Close">×</button><h2 id="rt">Record a live run</h2>
+<p>A fresh story will start. The video includes the artwork, choices, sample count, blink count and signal trace. It excludes your face, desktop, key and audio. Manual story inputs are locked during recording.</p>
+<p>Ending a recording also stops the camera. You can also choose Stop camera by blinking. Recording stops four seconds after the comic appears, after two minutes, or when you stop it. The file downloads locally. Review or delete it from Downloads. Publishing it requires separate permission from the person recorded.</p>
+<button class="primary" id="yesRecord">I agree · Start recording</button><button class="done secondary">Cancel</button></dialog>
+<script src="input.js"></script>
+<script src="art.js"></script>
+<script src="recorder.js"></script>
+<script src="app.js"></script>
+</body></html>

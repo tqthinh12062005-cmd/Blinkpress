@@ -1,0 +1,527 @@
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const { draw, caption, choices } = NightPost;
+  const prompts = [
+    'How will Pip travel?',
+    'What will the spark become?',
+    'Who gets the delivery?',
+    'Your comic is ready.',
+  ];
+  const offline =
+    location.protocol !== 'http:' || location.hostname !== '127.0.0.1' || window.OFFLINE_EDITION;
+  const sw = new BlinkSwitch(),
+    art = $('scene'),
+    opts = $('options');
+  let votes = [],
+    focus = 0,
+    buttons = [],
+    paused = false,
+    scanAt = performance.now(),
+    armedAt = null;
+  let live = null,
+    ready = false,
+    samples = 0,
+    blinks = 0,
+    trace = [],
+    lastWall = 0,
+    signalMessage = '',
+    locked = false;
+  let recordEnd,
+    recordStarted = false;
+  const dialogOpen = () => Boolean(document.querySelector('dialog[open]'));
+  const labels = () =>
+    votes.length === 3
+      ? ['Save comic', 'Undo last panel', live ? 'Stop camera' : 'New story']
+      : [
+          ...choices[votes.length],
+          ...(votes.length ? ['Undo last panel'] : []),
+          ...(live ? ['Stop camera'] : []),
+        ];
+  const active = () => !dialogOpen() && !document.hidden && !locked && (!live || ready);
+  const key = (e) => e.target.closest('button,input,summary,select,a');
+  const speed = () => Number($('speed').value);
+  const say = (t) => {
+    $('reader').textContent = t;
+  };
+  function note(msg) {
+    $('message').hidden = !msg;
+    $('message').textContent = msg;
+  }
+  function dropHold() {
+    if (armedAt !== null) scanAt += Math.max(0, performance.now() - armedAt);
+    armedAt = null;
+    sw.cancel();
+  }
+  function resetInput() {
+    dropHold();
+    sw.reset();
+    scanAt = performance.now();
+  }
+  function headline() {
+    if (locked) return 'Three choices. One printed story.';
+    if (live && !ready) return signalMessage || 'Waiting for SmartSpectra…';
+    if (armedAt !== null) return 'Blink again for ' + labels()[focus] + '.';
+    return prompts[votes.length];
+  }
+  const recorder = makeRecorder({
+    canvas: art,
+    read: () => ({
+      live: !!live,
+      ready,
+      samples,
+      blinks,
+      prints: votes.length,
+      headline: headline(),
+      choices: locked ? [] : labels(),
+      focus,
+      armed: armedAt !== null,
+      finished: votes.length === 3,
+    }),
+    notify: (msg, on) => {
+      note(msg);
+      $('record').textContent = on ? 'Stop & save' : 'Record demo';
+      $('record').classList.toggle('active', on);
+      if (on) recordStarted = true;
+      else {
+        clearTimeout(recordEnd);
+        locked = false;
+        const stopAfterSave = recordStarted && live;
+        recordStarted = false;
+        if (stopAfterSave) return endLive(msg);
+      }
+      paint();
+    },
+  });
+  function paint() {
+    const rec = recorder.isRecording(),
+      held = armedAt !== null;
+    document.body.classList.toggle('live', !!live);
+    $('camera').classList.toggle('active', !!live);
+    $('camText').textContent = live ? 'Stop camera' : offline ? 'Live setup' : 'Use camera';
+    $('undo').disabled = !votes.length || rec;
+    $('pause').disabled = rec;
+    $('pause').textContent = paused ? 'Resume scan' : 'Pause scan';
+    $('pause').setAttribute('aria-pressed', String(paused));
+    $('restart').disabled = rec;
+    $('record').disabled = !rec && (!ready || !live);
+    $('help').disabled = $('privacy').disabled = $('tune').disabled = rec;
+    $('traceBox').hidden = $('liveTools').hidden = !live;
+    $('source').textContent = live ? (ready ? 'SmartSpectra · Live' : 'Camera · Waiting') : 'Camera off';
+    $('count').textContent = live ? samples + ' samples · ' + blinks + ' blinks' : 'Practice';
+    $('action').textContent = locked
+      ? 'Recording the ending. Your video will download shortly.'
+      : live && !ready
+        ? signalMessage || 'Waiting for stable blink samples. Look straight at the camera.'
+        : held
+          ? (live ? 'Blink again' : 'Press Space again') +
+            ' to confirm “' +
+            labels()[focus] +
+            '”. Wait to cancel.'
+          : live
+            ? (paused ? 'Scan paused. Resume or use the arrow keys. ' : '') +
+              'Blink once to hold a choice, then again within ' +
+              sw.windowMs / 1000 +
+              ' s to select.'
+            : 'Click a choice or press Space twice to practice the blink pair. Enter selects in one step.';
+    for (let i = 0; i < buttons.length; i++) {
+      const b = buttons[i],
+        on = focus === i;
+      b.classList.toggle('on', on);
+      b.classList.toggle('held', on && held);
+      b.disabled = rec;
+      if (on) b.setAttribute('aria-current', 'true');
+      else b.removeAttribute('aria-current');
+      b.querySelector('em').textContent = on ? (held ? 'HELD' : '◀') : '';
+      b.querySelector('i').hidden = paused || !active();
+    }
+  }
+  function move(i) {
+    dropHold();
+    focus = (i + buttons.length) % buttons.length;
+    scanAt = performance.now();
+    if ($('announce').checked) say(labels()[focus]);
+    paint();
+  }
+  function render() {
+    const n = votes.length;
+    draw(art, votes);
+    const desc = Array.from({ length: n + 1 }, (_, i) => caption(i, votes)).join(' ');
+    $('alt').textContent = desc;
+    art.setAttribute('aria-label', n === 3 ? desc : caption(n, votes));
+    $('number').textContent =
+      n === 3
+        ? 'Print ' + votes.map((i) => i + 1).join('') + ' / 27 stories'
+        : 'Choice 0' + (n + 1) + ' / 03';
+    $('edition').textContent = n === 3 ? '4 panels · Complete' : 'Panel ' + (n + 1) + ' of 4';
+    $('steps').replaceChildren(
+      ...Array.from({ length: 4 }, (_, i) => {
+        const el = document.createElement('b');
+        el.className = n === 3 || i < n ? 'inked' : i === n ? 'here' : '';
+        return el;
+      }),
+    );
+    $('question').textContent = prompts[n];
+    buttons = labels().map((text, i) => {
+      const b = document.createElement('button');
+      b.className = 'pick' + (i >= 3 ? ' undo' : '');
+      b.innerHTML = '<small aria-hidden="true"></small><span></span><em aria-hidden="true"></em><i></i>';
+      b.querySelector('small').textContent =
+        text === 'Stop camera' ? '×' : text === 'Undo last panel' ? '↶' : '0' + (i + 1);
+      b.querySelector('span').textContent = text;
+      b.addEventListener('click', () => choose(i, 'pointer'));
+      return b;
+    });
+    opts.replaceChildren(...buttons);
+    move(0);
+    say(prompts[n] + ' ' + labels()[0]);
+  }
+  function restart() {
+    note('');
+    votes = [];
+    paused = false;
+    resetInput();
+    render();
+  }
+  function save() {
+    const output = document.createElement('canvas');
+    output.width = 2880;
+    output.height = 1920;
+    draw(output, votes);
+    const a = document.createElement('a');
+    a.download = 'Night-Post-' + votes.map((n) => n + 1).join('') + '.png';
+    a.href = output.toDataURL('image/png');
+    a.click();
+    note('Comic exported. Check Downloads for the high-resolution PNG.');
+  }
+  function choose(i, source) {
+    if (locked || dialogOpen() || !Number.isInteger(i) || i < 0 || i >= buttons.length) return;
+    if (recorder.isRecording() && source !== 'blink') return;
+    dropHold();
+    scanAt = performance.now();
+    if (live && labels()[i] === 'Stop camera') {
+      endLive('Camera stopped. Continue manually.');
+      return;
+    }
+    if (votes.length === 3) {
+      if (i === 0) {
+        save();
+        if (live) endLive('Camera stopped. Check Downloads for your PNG.');
+        return;
+      }
+      if (i === 2) {
+        if (live) endLive();
+        else restart();
+        return;
+      }
+      votes.pop();
+    } else if (i === 3) votes.pop();
+    else votes.push(i);
+    if (votes.length === 3 && recorder.isRecording()) {
+      locked = true;
+      recordEnd = setTimeout(() => {
+        recorder.stop();
+        endLive('Camera off. Video processing…');
+      }, 4050);
+    }
+    render();
+  }
+  function tapResult(r, now) {
+    if (r === 'hold') {
+      armedAt = now;
+      say('Holding ' + labels()[focus] + '. Repeat to confirm.');
+      paint();
+    } else if (r === 'choose' && armedAt !== null) {
+      choose(focus, live ? 'blink' : 'practice');
+    }
+  }
+  function practice() {
+    if (live || !active()) return;
+    const now = performance.now();
+    sw.accept(now - 0.1, false);
+    tapResult(sw.accept(now, true), now);
+  }
+  function drawTrace() {
+    const c = $('trace').getContext('2d');
+    c.fillStyle = '#102b35';
+    c.fillRect(0, 0, 680, 58);
+    c.beginPath();
+    trace.forEach((v, i) => {
+      const x = 680 - (trace.length - i) * 5,
+        y = v ? 10 : 46;
+      if (!i) c.moveTo(x, y);
+      else c.lineTo(x, y);
+      c.lineTo(x + 5, y);
+    });
+    c.strokeStyle = '#ffcf65';
+    c.lineWidth = 3;
+    c.stroke();
+  }
+  function invalidate(t) {
+    ready = false;
+    signalMessage = t;
+    resetInput();
+    trace = [];
+    drawTrace();
+    $('bit').textContent = '—';
+    paint();
+  }
+  function event(msg) {
+    const now = performance.now();
+    if (msg.type === 'error') return endLive(msg.message);
+    if (msg.type === 'session') {
+      live.id = msg.id;
+      return;
+    }
+    if (msg.type === 'status') {
+      if (!msg.ok) invalidate(msg.message);
+      else if (!ready) {
+        signalMessage = 'Face in view. Waiting for stable blink samples…';
+        paint();
+      }
+      return;
+    }
+    if (msg.type !== 'sample' || !Number.isFinite(msg.at) || typeof msg.closed !== 'boolean') return;
+    lastWall = now;
+    if (!ready) {
+      ready = true;
+      signalMessage = '';
+      resetInput();
+      paint();
+    }
+    samples++;
+    trace.push(msg.closed);
+    if (trace.length > 136) trace.shift();
+    drawTrace();
+    $('bit').textContent = msg.closed ? '1 · Blink' : '0 · No blink';
+    if (!dialogOpen() && !locked) {
+      const r = sw.accept(msg.at, msg.closed);
+      if (r === 'hold' || r === 'choose') blinks++;
+      if (r === 'none' && sw.first === null && armedAt !== null) {
+        dropHold();
+        paint();
+      }
+      tapResult(r, now);
+    }
+    $('count').textContent = samples + ' samples · ' + blinks + ' blinks';
+    recorder.sample(msg.closed);
+  }
+  const post = (path, body, extra = {}) =>
+    fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      ...extra,
+    });
+  function endLive(reason = '') {
+    if (!live) return;
+    const prior = live;
+    recordStarted = false;
+    clearTimeout(recordEnd);
+    clearInterval(prior.lease);
+    if (prior.id) post('/stop', { id: prior.id }, { keepalive: true }).catch(() => {});
+    prior.abort.abort();
+    recorder.stop();
+    live = null;
+    locked = false;
+    closeDialog($('recordAsk'));
+    ready = false;
+    blinks = samples = lastWall = 0;
+    trace = [];
+    signalMessage = '';
+    $('bit').textContent = '—';
+    drawTrace();
+    note(reason);
+    resetInput();
+    render();
+  }
+  async function begin(key) {
+    if (live || offline || document.hidden || !key) return;
+    const id = (live = { abort: new AbortController() });
+    signalMessage = 'Starting SmartSpectra. Allow camera access if asked.';
+    note('');
+    restart();
+    drawTrace();
+    id.lease = setInterval(() => {
+      if (id.id)
+        post('/lease', { id: id.id })
+          .then((r) => {
+            if (!r.ok && live === id) endLive('Session expired. Please reconnect.');
+          })
+          .catch(() => {
+            if (live === id) endLive('Lost connection to the local app.');
+          });
+    }, 2000);
+    try {
+      let request = post('/capture', { key, consent: true }, { signal: id.abort.signal });
+      key = '';
+      const response = await request;
+      if (live !== id) return;
+      if (!response.ok) {
+        const msg = await response.text();
+        if (live === id) endLive(msg);
+        return;
+      }
+      const stream = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let rest = '';
+      while (live === id) {
+        const chunk = await stream.read();
+        if (live !== id) return;
+        if (chunk.done) break;
+        const lines = (rest + chunk.value).split('\n');
+        rest = lines.pop();
+        for (const line of lines) if (line && live === id) event(JSON.parse(line));
+      }
+      if (live === id) endLive('Camera session ended.');
+    } catch {
+      if (live === id) endLive('Camera service unavailable. Check the local server and SDK.');
+    }
+  }
+  function show(id) {
+    if (recorder.isRecording()) return;
+    resetInput();
+    $(id).showModal();
+    paint();
+  }
+  function defocus() {
+    if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+  }
+  // A native close event is queued. Reset synchronously so it cannot erase
+  // a new hold made immediately after returning from Settings.
+  function closeDialog(d) {
+    if (!d.open) return;
+    d.close();
+    if (d.id === 'consent') $('grant').reset();
+    resetInput();
+    paint();
+    defocus();
+  }
+  document.querySelectorAll('dialog').forEach((d) => {
+    d.querySelectorAll('.x,.done').forEach((b) => (b.onclick = () => closeDialog(d)));
+    d.oncancel = (e) => {
+      e.preventDefault();
+      closeDialog(d);
+    };
+  });
+  $('help').onclick = () => show('instructions');
+  $('privacy').onclick = () => {
+    $('grant').hidden = !!offline || !!live;
+    $('consent').querySelector('.done').textContent = live
+      ? 'Back to camera session'
+      : 'Stay camera-free';
+    show('consent');
+  };
+  $('tune').onclick = () => show('settings');
+  $('camera').onclick = () =>
+    live ? endLive('Camera stopped. Continue with manual controls.') : $('privacy').click();
+  $('grant').onsubmit = (e) => {
+    e.preventDefault();
+    const secret = $('key').value.trim();
+    if (!$('agree').checked || !secret || offline || live) return;
+    $('grant').reset();
+    closeDialog($('consent'));
+    begin(secret);
+  };
+  $('record').onclick = () => {
+    if (recorder.isRecording()) {
+      recorder.stop();
+      endLive('Camera stopped. Saving your recording…');
+      return;
+    }
+    if (live && ready) show('recordAsk');
+  };
+  $('yesRecord').onclick = () => {
+    closeDialog($('recordAsk'));
+    if (!ready || !live) {
+      note('Waiting for a stable signal. Try recording again when ready.');
+      return;
+    }
+    samples = blinks = 0;
+    trace = [];
+    drawTrace();
+    restart();
+    recorder.start();
+  };
+  $('restart').onclick = () => {
+    if (!recorder.isRecording()) {
+      restart();
+      defocus();
+    }
+  };
+  $('undo').onclick = () => {
+    if (votes.length) choose(votes.length === 3 ? 1 : 3, 'pointer');
+    defocus();
+  };
+  $('pause').onclick = () => {
+    paused = !paused;
+    resetInput();
+    paint();
+    defocus();
+  };
+  $('window').onchange = () => {
+    sw.windowMs = Number($('window').value);
+    resetInput();
+  };
+  $('reduce').checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('reduce').onchange = () => document.body.classList.toggle('still', $('reduce').checked);
+  $('reduce').onchange();
+  document.addEventListener('keydown', (e) => {
+    if (dialogOpen()) return;
+    if (e.key === 'Escape' && live) {
+      e.preventDefault();
+      endLive('Camera stopped.');
+      return;
+    }
+    if (e.repeat && ['Enter', ' '].includes(e.key)) {
+      e.preventDefault();
+      return;
+    }
+    if (e.metaKey || e.altKey || e.ctrlKey || recorder.isRecording()) return;
+    if (['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(e.key)) {
+      e.preventDefault();
+      defocus();
+      move(focus + (['ArrowRight', 'ArrowDown'].includes(e.key) ? 1 : -1));
+      return;
+    }
+    if (key(e)) return;
+    if (e.key === ' ') {
+      e.preventDefault();
+      practice();
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      choose(focus, 'keyboard');
+    }
+  });
+  function hide() {
+    resetInput();
+    if (live) endLive('Camera stopped because the page was hidden.');
+    closeDialog($('consent'));
+    closeDialog($('recordAsk'));
+    $('grant').reset();
+  }
+  document.addEventListener('visibilitychange', () => (document.hidden ? hide() : resetInput()));
+  window.addEventListener('pagehide', hide);
+  function tick(now) {
+    if (live && ready && now - lastWall > 1500)
+      invalidate('Signal paused. Look toward the camera in steady light.');
+    if (active()) {
+      const held = armedAt !== null;
+      const degree = (now - (held ? armedAt : scanAt)) / (held ? sw.windowMs : speed());
+      if (degree > 1) {
+        if (held) {
+          dropHold();
+          paint();
+        } else if (!paused) move(focus + 1);
+      } else if (!$('reduce').checked && !paused) {
+        buttons[focus].querySelector('i').style.transform = 'scaleX(' + Math.max(0, 1 - degree) + ')';
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  $('previewNote').hidden = !offline;
+  $('grant').hidden = !!offline;
+
+  render();
+  requestAnimationFrame(tick);
+})();
