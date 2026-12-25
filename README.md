@@ -8,7 +8,7 @@
 
 [![SmartSpectra webcam recording. A single blink holds Balloon and times out. The next two blinks confirm Balloon and reveal the next panel.](Blinkpress-Partial.gif)](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial.webm)
 
-**[Original WebM · 5.93 seconds](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial.webm)** · [Frame-by-frame notes](VALIDATION.md#smartspectra-webcam-recording) · [Try the camera-free studio](https://blinkpress-studio.pairedravioli32.chatgpt.site/)
+**[Play the 5.93-second MP4](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial.mp4)** · [Original WebM](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial.webm) · [Frame-by-frame notes](VALIDATION.md#smartspectra-webcam-recording) · [Try the camera-free studio](https://blinkpress-studio.pairedravioli32.chatgpt.site/)
 
 Watch the yellow `face.blinking.detected` trace from **SmartSpectra Node SDK 3.5.0**. The first blink holds Balloon. The hold expires and Pip stays put. The next two blinks arrive close together. At **2.87 s**, the sky fills with a red balloon and the question changes.
 

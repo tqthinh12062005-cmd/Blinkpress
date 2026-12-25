@@ -17,13 +17,13 @@ The creator recorded a short session on Windows. Follow the yellow `face.blinkin
 
 The **Partial** label stays with the file. This take demonstrates a hold expiring and a pair advancing one panel. It ends before the next two choices and the final comic. The recording alone cannot authenticate a physical device or establish detection accuracy. The animated examples below are separate experiments.
 
-All 30 frames of the 5.932-second VP8 WebM decoded at 1280 × 720. The file has no audio track, face image or visible credentials. Only the filename changed for publication. The preview uses all 30 frames at 960 × 540 with timing rounded to the nearest hundredth of a second.
+All 30 frames of the 5.932-second VP8 WebM decoded at 1280 × 720. The file has no audio track, face image or visible credentials. Only the filename changed for publication. The [MP4 for browser playback](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial.mp4) preserves the resolution, all 30 video timestamps and duration. Its [poster](Blinkpress-Partial.jpg) is the frame at 2.866 s. The GIF preview uses all 30 frames at 960 × 540 with timing rounded to the nearest hundredth of a second.
 
 To check the original after downloading it, run the following commands in a terminal with FFmpeg and a SHA-256 utility.
 
 ```sh
 ffprobe -v error -count_frames -show_entries stream=codec_name,width,height,nb_read_frames:format=duration Blinkpress-Partial.webm
-ffmpeg -v error -xerror -i Blinkpress-Partial.webm -f null -
+ffmpeg -v error -xerror -i Blinkpress-Partial.webm -fps_mode passthrough -enc_time_base 1:1000 -f null -
 sha256sum Blinkpress-Partial.webm
 ```
 
