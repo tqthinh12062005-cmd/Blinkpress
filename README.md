@@ -2,6 +2,20 @@
 
 **Six deliberate blinks can draw a four-panel comic.** Guide Pip, the night courier, as a single spark of daylight travels through a story you choose. The studio scans the options. A first blink freezes the marker. A second prints the choice. Every run leaves you with a page you can keep.
 
+[Watch the 45-second demo on DEV](https://dev.to/quc_thnh_trnh/blinkpress-draw-a-four-panel-comic-with-six-blinks-1p5k#demo) · [Download the MP4](https://github.com/tqthinh12062005-cmd/Blinkpress/raw/refs/heads/main/Blinkpress-Replay.mp4) · [Download the offline replay](https://github.com/tqthinh12062005-cmd/Blinkpress/raw/refs/heads/main/Blinkpress-Replay.html)
+
+## Ten recorded blinks, one comic
+
+At **00:12** the replay feeds 14.5 seconds of recorded blink events into the same [blink switch](input.js) the game uses. Watch the first hold expire. The next two blinks arrive 896 ms apart and send Pip up in a balloon. Two more pairs turn the spark into a song and send it to a whale.
+
+To inspect all ten timestamps, open the downloaded HTML file in a browser and choose **Watch data**. Use **Save comic** for the 2880 × 1920 print. The offline player is silent and needs no webcam, network connection or API key. The MP4 includes music and optional Vietnamese subtitles.
+
+**Source and scope.** This is a replay of Pupil Invisible detections from a gallery visit. The software applies the timing to a story after the fact. The participant did not play Blinkpress. The replay does not test the live SmartSpectra camera path.
+
+Maurice Koch, Kuno Kurzhals, Quynh Quang Ngo and Daniel Weiskopf (2024), [Dataset for NMF-based Analysis of Mobile Eye-Tracking Data](https://doi.org/10.18419/DARUS-4023), DaRUS V1, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The replay uses relative start and end times from `recordings/R02/blinks.csv`, 62.3 to 76.8 seconds after the first blink onset. It converts nanoseconds to milliseconds and draws a binary trace at the original speed.
+
+## Another ending
+
 ![Sample print 221. Pip flies in a balloon, the spark turns into a flower, and a whale grows a floating garden.](night-post.jpg)
 
 This picture is an example of the renderer's output. It contains no camera evidence. There are 27 combinations across three routes, three transformations and three recipients.
@@ -68,4 +82,4 @@ If preflight fails, install the supported Node architecture and run `npm ci` aga
 
 ## Credits
 
-Created for [Presage SmartSpectra SDK Challenge, Round Two](https://dev.to/challenges/presage-2026-12-09). The project was developed with extensive OpenAI Codex assistance, including concept, software, programmatic artwork, tests and documentation. The SDK and native runtimes are proprietary to Presage and installed from npm. See the [Node guide](https://presagetech.com/docs/smartspectra-sdk/nodejs), [metric configuration](https://presagetech.com/docs/smartspectra-sdk/nodejs/metrics) and [data schema](https://presagetech.com/docs/smartspectra-sdk/data-types). No SDK binaries, third-party character assets, external art services, music or fonts are bundled.
+Created for [Presage SmartSpectra SDK Challenge, Round Two](https://dev.to/challenges/presage-2026-12-09). The project was developed with extensive OpenAI Codex assistance, including concept, software, programmatic artwork, tests and documentation. The SDK and native runtimes are proprietary to Presage and installed from npm. See the [Node guide](https://presagetech.com/docs/smartspectra-sdk/nodejs), [metric configuration](https://presagetech.com/docs/smartspectra-sdk/nodejs/metrics) and [data schema](https://presagetech.com/docs/smartspectra-sdk/data-types). The repository contains no SDK binaries or third-party character assets. The replay HTML embeds the font licenses for Fraunces, DM Sans and DM Mono. The MP4 features an original AI-generated instrumental soundtrack.
