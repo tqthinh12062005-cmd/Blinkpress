@@ -54,3 +54,37 @@ test('a single valid blink never selects, including across resets', () => {
     assert.equal(press(s, 90), 'hold');
   }
 });
+
+const { recommend } = require('./timing.js');
+test('three practice pairs set an outward-rounded interval with headroom', () => {
+  const gaps = [510, 450, 595];
+  assert.deepEqual(recommend(gaps), { min: 300, max: 750 });
+  assert.deepEqual(gaps, [510, 450, 595]);
+  assert.deepEqual(recommend([170, 180, 200]), { min: 170, max: 350 });
+  assert.deepEqual(recommend([1900, 1880, 1875]), { min: 1750, max: 1900 });
+});
+test('invalid calibration cannot silently change a window', () => {
+  for (const gaps of [null, [], new Array(3), [350, 400], [169, 400, 700],
+    [400, NaN, 700], [400, '800', 700], [400, 350, 1901]]) {
+    assert.throws(() => recommend(gaps), RangeError);
+  }
+  assert.throws(() => new BlinkSwitch(700, 700), RangeError);
+  assert.throws(() => new BlinkSwitch(600, 150), RangeError);
+});
+test('the lower limit filters early edges without extending the first hold', () => {
+  const sw = new BlinkSwitch(800, 500);
+  assert.equal(press(sw, 20), 'hold');
+  assert.equal(press(sw, 410), 'none');
+  assert.equal(sw.first, 20);
+  assert.equal(press(sw, 520), 'choose');
+  assert.equal(press(sw, 1309), 'none');
+  assert.equal(press(sw, 1320), 'hold');
+  assert.equal(press(sw, 2120), 'choose');
+});
+test('a compact range rejects the late edge of a default pair', () => {
+  const bounds = recommend([430, 425, 440]);
+  const sw = new BlinkSwitch(bounds.max, bounds.min);
+  assert.equal(press(sw, 100), 'hold');
+  assert.equal(press(sw, 996), 'hold');
+  assert.equal(press(sw, 1420), 'choose');
+});

@@ -1,7 +1,10 @@
 // SDK pulse stream -> deliberate switch. Timing is measured at source, not at paint time.
 (function (global) {
   class BlinkSwitch {
-    constructor(windowMs = 1050) {
+    constructor(windowMs = 1050, minMs = 170) {
+      if (!Number.isFinite(minMs) || !Number.isFinite(windowMs) ||
+          minMs < 170 || windowMs <= minMs) throw new RangeError('Invalid pair interval');
+      this.minMs = minMs;
       this.windowMs = windowMs;
       this.reset();
     }
@@ -23,6 +26,9 @@
       this.high = detected;
       if (this.first !== null && at - this.first > this.windowMs) this.cancel();
       if (!edge || at < this.lockUntil || at - this.lastEdge < 170) return 'none';
+      // The fixed debounce protects against duplicate edges. The personal
+      // minimum only filters second blinks and never extends the cooldown.
+      if (this.first !== null && at - this.first < this.minMs) return 'none';
       this.lastEdge = at;
       if (this.first === null) {
         this.first = at;

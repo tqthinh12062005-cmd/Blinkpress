@@ -10,6 +10,12 @@ Use Node 24 and run `npm ci`, `npm run doctor` and `npm test`. The tests deliber
 | Sensor adapter | Stable and batched samples pass the installed SDK protobuf codec. Invalid tracking blocks them. A second start, late callbacks, bad payload, failure during stop and missing keys are handled. |
 | HTTP | Only the local origin can start a consented session. Simultaneous ownership is blocked. Credentials stay out of responses. A dropped stream, lost lease or worker failure closes capture. |
 
+## Camera-free studio and timing checks
+
+1. Open the web studio in English or Vietnamese. Choose a different route in each book and switch back. Each hero retains its own page until reload. Complete a comic, export a PNG and check the captions below all four panels.
+2. Use Tune timing or desktop Settings to enter three pairs of taps. Apply the suggested interval. A too-early second tap should leave the first hold active. An in-range second tap should confirm it. A single tap expires and the scanner resumes.
+3. In Replay lab, keep the minimum at 170 ms. The same 10-event excerpt yields no choices at a maximum of 700 ms, print 211 at 1050 ms and print 111 at 1450 or 1900 ms. Check the timeline, next-event control, and timestamps. These outcomes test the switch on a recording. They do not test whether a person intended to play.
+
 ## Hardware acceptance checklist
 
 Run on an authorized computer with a consenting adult before claiming a live demonstration. This checklist is intentionally prospective. The development workspace had no webcam.

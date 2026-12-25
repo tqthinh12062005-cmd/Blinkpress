@@ -94,6 +94,7 @@
     },
   });
   function paint() {
+    const range = (sw.minMs / 1000) + '–' + (sw.windowMs / 1000) + ' s';
     const rec = recorder.isRecording(),
       held = armedAt !== null;
     document.body.classList.toggle('live', !!live);
@@ -115,15 +116,13 @@
         ? signalMessage || 'Waiting for stable blink samples. Look straight at the camera.'
         : held
           ? (live ? 'Blink again' : 'Press Space again') +
-            ' to confirm “' +
+            ' (' + range + ') to confirm “' +
             labels()[focus] +
             '”. Wait to cancel.'
           : live
             ? (paused ? 'Scan paused. Resume or use the arrow keys. ' : '') +
-              'Blink once to hold a choice, then again within ' +
-              sw.windowMs / 1000 +
-              ' s to select.'
-            : 'Click a choice or press Space twice to practice the blink pair. Enter selects in one step.';
+              'Blink once to hold a choice, then again ' + range + ' later to select.'
+            : 'Click a choice or press Space twice (' + range + ' apart). Enter selects in one step.';
     for (let i = 0; i < buttons.length; i++) {
       const b = buttons[i],
         on = focus === i;
@@ -392,6 +391,10 @@
     if (!d.open) return;
     d.close();
     if (d.id === 'consent') $('grant').reset();
+    if (d.id === 'settings') {
+      clearPace();
+      $('pace').open = false;
+    }
     resetInput();
     paint();
     defocus();
@@ -458,9 +461,100 @@
     paint();
     defocus();
   };
-  $('window').onchange = () => {
-    sw.windowMs = Number($('window').value);
+  const pad = $('pacePad'), earliest = $('minimum'), latest = $('window');
+  earliest.add(new Option('170 ms', '170'));
+  for (let t = 200; t <= 1900; t += 50) {
+    if (t < 1900) earliest.add(new Option(t + ' ms', String(t)));
+    if (t >= 350) latest.add(new Option(t + ' ms', String(t)));
+  }
+  function setRange(min, max) {
+    sw.minMs = min;
+    sw.windowMs = max;
+    earliest.value = String(min);
+    latest.value = String(max);
     resetInput();
+    paint();
+  }
+  setRange(sw.minMs, sw.windowMs);
+  earliest.onchange = () => {
+    const min = Number(earliest.value);
+    setRange(min, Math.max(sw.windowMs, min + 50));
+  };
+  latest.onchange = () => {
+    const max = Number(latest.value);
+    setRange(Math.min(sw.minMs, max - 50), max);
+  };
+  // The calibration deliberately listens only to this button. The host
+  // never receives taps, and the intervals are erased after a recommendation.
+  let firstTap = null, gaps = [], proposed = null, paceTimer;
+  const paceNote = $('paceStatus').textContent;
+  function clearPace(message = paceNote) {
+    clearTimeout(paceTimer);
+    firstTap = null;
+    gaps.length = 0;
+    proposed = null;
+    pad.disabled = false;
+    pad.textContent = 'Tap here · Pair 1 of 3';
+    $('paceApply').hidden = true;
+    $('paceStatus').textContent = message;
+  }
+  $('paceDefault').onclick = () => {
+    setRange(170, 1050);
+    clearPace('Default range restored. ' + paceNote);
+  };
+  $('paceRetry').onclick = () => {
+    clearPace();
+    pad.focus();
+  };
+  $('pace').ontoggle = () => {
+    if (!$('pace').open) clearPace();
+  };
+  $('paceApply').onclick = () => {
+    if (!proposed) return;
+    setRange(proposed.min, proposed.max);
+    clearPace('Applied ' + sw.minMs + '–' + sw.windowMs + ' ms until reload.');
+    earliest.focus();
+  };
+  pad.onkeydown = (e) => {
+    if (e.repeat && (e.key === ' ' || e.key === 'Enter')) e.preventDefault();
+  };
+  pad.onclick = () => {
+    if (proposed || !$('settings').open) return;
+    const now = performance.now(), n = gaps.length + 1;
+    const label = ' · Pair ' + n + ' of 3';
+    if (firstTap === null || now - firstTap > 1900) {
+      firstTap = now;
+      pad.textContent = 'Tap again' + label;
+      $('paceStatus').textContent = 'First tap received. Tap again within 1.9 seconds.';
+      clearTimeout(paceTimer);
+      paceTimer = setTimeout(() => {
+        firstTap = null;
+        pad.textContent = 'Tap here' + label;
+        $('paceStatus').textContent = 'Time expired. Try this pair again.';
+      }, 1901);
+      return;
+    }
+    clearTimeout(paceTimer);
+    const gap = now - firstTap;
+    firstTap = null;
+    if (gap < 170) {
+      pad.textContent = 'Tap here' + label;
+      $('paceStatus').textContent = 'Too close together. Retry this pair at least 170 ms apart.';
+      return;
+    }
+    gaps.push(gap);
+    if (gaps.length < 3) {
+      pad.textContent = 'Tap here · Pair ' + (n + 1) + ' of 3';
+      $('paceStatus').textContent = 'Pair ' + n + ' complete. Start the next pair when ready.';
+      return;
+    }
+    proposed = BlinkTiming.recommend(gaps);
+    gaps.length = 0;
+    pad.textContent = 'Three pairs complete';
+    pad.disabled = true;
+    $('paceApply').hidden = false;
+    $('paceStatus').textContent = 'Suggested interval ' + proposed.min + '–' + proposed.max +
+      ' ms. Apply to use it for practice and live play.';
   };
   $('reduce').checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
   $('reduce').onchange = () => document.body.classList.toggle('still', $('reduce').checked);
@@ -498,6 +592,7 @@
     if (live) endLive('Camera stopped because the page was hidden.');
     closeDialog($('consent'));
     closeDialog($('recordAsk'));
+    clearPace();
     $('grant').reset();
   }
   document.addEventListener('visibilitychange', () => (document.hidden ? hide() : resetInput()));

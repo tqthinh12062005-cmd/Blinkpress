@@ -698,3 +698,47 @@ kbd {
     margin-top: 10px;
   }
 }
+
+/* Session-only pairing controls */
+.range-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+.range-pair label {
+  margin-top: 0;
+}
+#pace {
+  padding: 13px 15px;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+}
+#pacePad {
+  width: 100%;
+  min-height: 58px;
+  touch-action: manipulation;
+  user-select: none;
+}
+#pacePad:active:enabled {
+  color: var(--ink);
+  background: var(--gold);
+}
+#paceStatus {
+  color: var(--teal);
+  margin: 12px 0 6px;
+  min-height: 3em;
+}
+#paceRetry {
+  padding-inline: 12px;
+}
+#paceDefault {
+  color: var(--teal);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 460px) {
+  .range-pair {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

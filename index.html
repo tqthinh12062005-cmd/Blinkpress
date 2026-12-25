@@ -46,10 +46,22 @@
 <p>Settings lets you slow the scan or adjust the time for a second blink. Use whichever input feels comfortable. You can finish a story with the camera off.</p><button class="primary done">Got it</button></dialog>
 <dialog id="settings" aria-labelledby="st"><button class="x" aria-label="Close">×</button><h2 id="st">Your pace</h2>
 <label>Time per choice<select id="speed"><option value="2000">2 seconds</option><option value="3200" selected>3.2 seconds</option><option value="5000">5 seconds</option><option value="8000">8 seconds</option></select></label>
-<label>Second blink within<select id="window"><option value="700">0.7 seconds</option><option value="1050" selected>1.05 seconds</option><option value="1450">1.45 seconds</option><option value="1900">1.9 seconds</option></select></label>
+<div class="range-pair">
+  <label>Earliest second blink<select id="minimum"></select></label>
+  <label>Latest second blink<select id="window"></select></label>
+</div>
+<details id="pace">
+  <summary>Calibrate with three pairs of taps</summary>
+  <p id="paceHelp">Tap the pad twice at a comfortable rhythm. Repeat for three pairs. With the pad focused, you can use Space or Enter. Only the gap inside each pair counts.</p>
+  <button id="pacePad" type="button" class="primary" aria-describedby="paceHelp">Tap here · Pair 1 of 3</button>
+  <p role="status" id="paceStatus">Tap timing stays in this tab. This exercise uses no camera input.</p>
+  <button id="paceApply" class="primary" hidden>Apply suggested range</button>
+  <button id="paceRetry">Start over</button>
+</details>
+<button id="paceDefault">Restore 170–1050 ms</button>
 <label class="check"><input type="checkbox" id="reduce">Hide moving progress bars</label>
 <label class="check"><input type="checkbox" id="announce">Announce scanning choices to a screen reader</label>
-<p>Settings last until you reload. Pair timing applies to blinks and practice taps. If two blinks are uncomfortable, select with Enter, a switch mapped to Enter or a click.</p>
+<p>Settings last until you reload. Pair timing applies to blinks and practice taps. A narrower range can filter accidental pairs but may miss intended ones. If two blinks are uncomfortable, select with Enter, a switch mapped to Enter or a click.</p>
 <button class="primary done">Back to story</button></dialog>
 <dialog id="consent" aria-labelledby="ct"><button class="x" aria-label="Close">×</button>
 <div class="eyebrow">SmartSpectra · Adults only</div><h2 id="ct">Before the camera starts</h2>
@@ -69,6 +81,7 @@
 <p>A fresh story will start. The video includes the artwork, choices, sample count, blink count and signal trace. It excludes your face, desktop, key and audio. Manual story inputs are locked during recording.</p>
 <p>Ending a recording also stops the camera. You can also choose Stop camera by blinking. Recording stops four seconds after the comic appears, after two minutes, or when you stop it. The file downloads locally. Review or delete it from Downloads. Publishing it requires separate permission from the person recorded.</p>
 <button class="primary" id="yesRecord">I agree · Start recording</button><button class="done secondary">Cancel</button></dialog>
+<script src="timing.js"></script>
 <script src="input.js"></script>
 <script src="art.js"></script>
 <script src="recorder.js"></script>

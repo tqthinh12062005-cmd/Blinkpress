@@ -5,7 +5,7 @@ const http = require('node:http'),
 const { fork, spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const pages = new Map(
-  ['index.html', 'style.css', 'input.js', 'art.js', 'recorder.js', 'app.js'].map((f) => ['/' + f, f]),
+  ['index.html', 'style.css', 'input.js', 'timing.js', 'art.js', 'recorder.js', 'app.js'].map((f) => ['/' + f, f]),
 );
 pages.set('/', 'index.html');
 function launchWorker() {
