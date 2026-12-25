@@ -742,3 +742,45 @@ kbd {
     gap: 0;
   }
 }
+
+/* The one-time setup is separate from the recording canvas. */
+#quick { width: 660px; max-width: 94vw; }
+#quick p, #quick .check, #quick summary { font-size: 15px; line-height: 1.42; }
+#quick .check { font-weight: 600; }
+#quick details + details { margin-top: 7px; }
+#quickStatus { color: var(--accent); font-weight: 650; }
+.quickSteps { display: grid; grid-template-columns: repeat(3,1fr);
+  background: var(--ink); color: var(--paper); border-radius: 8px; padding: 18px 0; }
+.quickSteps > div { padding: 0 17px; font-size: 14px; }
+.quickSteps > div + div { border-left: 1px solid #426166; }
+.quickSteps b { display: block; color: var(--gold); font-size: 16px; padding-bottom: 5px; }
+.quickActions { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
+#takeReview { width: 730px; max-width: 94vw; }
+#takeVideo { width: 100%; display: block; aspect-ratio: 16/9; background: var(--ink); }
+#takeReview .quickActions { justify-content: space-between; }
+#takeDetails { font-weight: 700; color: var(--teal); }
+@media(max-width:550px) {
+  .quickSteps { grid-template-columns: 1fr; padding: 7px 0; }
+  .quickSteps > div { padding: 7px 14px; }
+  .quickSteps > div + div { border: none; }
+  .quickSteps b { display: inline; margin-right: 9px; }
+}
+#quick { width: 690px; padding: 28px 32px; }
+#quick p, #quick .check { margin: 12px 0; font-size: 14px; }
+#quick .check { font-weight: 500; }
+#quick :is(.check, .quickActions)[hidden] { display: none; }
+#quick .accountRow { display: flex; justify-content: space-between; gap: 7px 15px; flex-wrap: wrap;
+  align-items: center; font-size: 14px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+#accountState { font-weight: 700; color: var(--teal); }
+#forgetKey { font-size: 14px; color: var(--accent); min-height: 24px; text-decoration: underline; }
+#quick .quickActions { margin-top: 17px; }
+#quick .routeHint { color: var(--teal); }
+#quick #signupHelp { border-left: 3px solid var(--hot); padding-left: 12px; }
+#savedStatus { font-size: 14px; color: var(--teal); }
+@media (max-height: 760px) {
+  #quick { padding: 20px 26px; }
+  #quick h2 { font-size: 31px; margin-bottom: 11px; }
+  #quick .quickSteps { padding: 12px 0; }
+  #quick p, #quick .check { margin: 9px 0; }
+  #quick .accountRow { padding: 9px 0; }
+}

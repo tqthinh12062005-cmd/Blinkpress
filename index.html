@@ -32,13 +32,58 @@
     <div class="tools"><span id="source">Camera off</span><span id="count">Practice</span></div>
     <p id="action"></p><div id="traceBox" hidden><canvas id="trace" width="680" height="58" aria-label="Recent blink samples"></canvas><div class="tools"><code>face.blinking.detected</code><b id="bit">—</b></div></div>
     <div id="liveTools" hidden><button id="record">Record demo</button><button id="restart">Reset story</button></div>
-    <p id="message" role="status" hidden></p>
+    <p id="savedStatus" role="status" hidden></p><p id="message" role="status" hidden></p>
    </div>
    <span id="reader" class="sr" role="status"></span>
   </section>
  </div>
  <footer><span>Powered by <strong>Presage SmartSpectra</strong> · Blink input</span><button id="privacy">Consent &amp; data</button></footer>
 </main>
+<dialog id="quick" aria-labelledby="quickTitle">
+  <button class="x" aria-label="Close">×</button>
+  <div class="eyebrow">Blinkpress &nbsp; / &nbsp; Desktop recorder</div>
+  <h2 id="quickTitle">Six blinks, one comic.</h2>
+  <div class="quickSteps">
+    <div><b id="firstStep">01 &nbsp; Connect</b><span id="firstHint">Sign in on Presage. Blinkpress retrieves the key for you.</span></div>
+    <div><b>02 &nbsp; Blink</b><span>Wait for REC. Blink twice to choose. Repeat for three choices.</span></div>
+    <div><b>03 &nbsp; Review</b><span>Stay on this tab. Your video downloads after the last panel.</span></div>
+  </div>
+  <div class="accountRow" id="accountRow">
+    <span id="accountState" role="status">Checking this device…</span>
+    <a href="https://physiology.presagetech.com/auth/register" id="createAccount" target="_blank" rel="noopener noreferrer" hidden>Create Presage account ↗</a>
+    <button id="forgetKey" hidden>Forget saved key</button>
+  </div>
+  <p id="signupHelp" hidden>Enter your details on Presage and activate the account by email. Return here to connect. Blinkpress never needs your password.</p>
+  <p class="routeHint">First highlights &nbsp; <b>Balloon → A flower → The whale</b></p>
+  <p>Only your artwork and blink trace appear in the clip. No face or audio is recorded. Nothing is published automatically.</p>
+  <details id="quickDetails">
+    <summary>Account, recording &amp; privacy</summary>
+    <p>Use a physical camera, alone in frame. Presage processes face images on this device. Only blink detection is requested. Account, usage and device metadata can be processed in the US. The SDK can send derived measurements for automatic AI Insights. Diagnostic telemetry is off. Usage may consume credits. <a target="_blank" rel="noreferrer" href="https://presagetech.com/legal/privacy-policy#b">Read the SDK policy</a>.</p>
+    <p>Automatic sign-in asks Presage for read-only access to the current SDK key. The app keeps a short-lived return identifier in this tab. With your permission it saves the SDK key in your operating system’s credential store after the first stable signal. Other people using your computer account may be able to use it. Use Forget saved key to remove this local copy. Presage credentials and your account are unchanged.</p>
+    <p>Esc, Stop camera or switching tabs ends capture. Recording lasts at most two minutes. A partial take may download. Remove saved videos yourself. Review the file before deciding whether to share it.</p>
+  </details>
+  <details id="quickFallback">
+    <summary>Use a key manually</summary>
+    <p>Use this only if browser sign-in fails. Get your key from the <a href="https://physiology.presagetech.com/auth/login" target="_blank" rel="noreferrer">Presage portal</a> and enter it here. For automatic sign-in leave this empty.</p>
+    <label>Local API key<input autocomplete="off" type="password" id="quickKey" maxlength="2048"></label>
+  </details>
+  <label class="check" id="rememberRow" hidden><input id="remember" type="checkbox" autocomplete="off">
+    <span><b>Remember this device</b> &nbsp; Save the key in my OS credential store for one-click recording next time. Use only on a private computer.</span></label>
+  <label class="check" id="agreeRow"><input id="quickAgree" type="checkbox" autocomplete="off">
+    <span>I’m 18 or older. I agree to key access, camera processing and a local recording of my blink data.</span></label>
+  <p id="returnConsent" hidden>By enabling the camera, I confirm I’m 18 or older and agree to use the saved key, process camera input and record my blink data locally.</p>
+  <p id="quickStatus" role="status" hidden></p>
+  <div class="quickActions"><button class="primary" disabled id="quickStart">Connect &amp; record</button><button class="done">Practice without camera</button></div>
+</dialog>
+<dialog id="takeReview" aria-labelledby="takeTitle">
+  <button class="x" aria-label="Close">×</button>
+  <div class="eyebrow">Local review &nbsp; / &nbsp; Camera off</div>
+  <h2 id="takeTitle">Your comic is ready.</h2>
+  <video id="takeVideo" playsinline controls preload="metadata" aria-label="Review recording"></video>
+  <p id="takeDetails"></p>
+  <p>Check the whole clip before sharing. The video includes your blink trace. It stays on this device until you choose to share it.</p>
+  <div class="quickActions"><a id="takeSave" download>Save another copy</a><button id="shareTake" hidden>Share video…</button><button class="primary done">Done</button></div>
+</dialog>
 <dialog id="instructions" aria-labelledby="ht"><button class="x" aria-label="Close">×</button><h2 id="ht">Six blinks, one comic.</h2>
 <p>Help Pip deliver the last spark of daylight. The marker moves through the choices and loops back. There’s no score or deadline.</p>
 <ol><li><b>Watch for your choice.</b> Blink once to hold it in place.</li><li><b>Blink again</b> within the confirmation window to print that panel. Let the window expire to cancel. Natural blinks can also trigger a hold.</li><li><b>Change your mind?</b> Pick Undo on the next pass. After three choices, save your comic as a PNG.</li></ol>
@@ -66,7 +111,7 @@
 <dialog id="consent" aria-labelledby="ct"><button class="x" aria-label="Close">×</button>
 <div class="eyebrow">SmartSpectra · Adults only</div><h2 id="ct">Before the camera starts</h2>
 <p>Only continue for yourself, alone in frame, with a steady, well-lit camera. Starting live resets your current story. The local Node app uses the default webcam for blink detection. Your OS may ask for access. No microphone or face preview.</p>
-<p><b>On this device.</b> Images and face data stay on device under Presage’s policy. Blinkpress sends blink flags, times and status to this local tab, uses memory only and clears signal history on stop. The story stays until reset or reload. PNGs contain art and captions. Optional recordings contain blink data. Delete saved files yourself.</p>
+<p><b>On this device.</b> Images and face data stay on device under Presage’s policy. Blinkpress sends blink flags, times and status to this local tab, keeps signal history in memory and clears it on stop. Remember this device stores the key in your OS credential store until you remove it. The story stays until reset or reload. PNGs contain art and captions. Optional recordings contain blink data. Delete saved files yourself.</p>
 <p><b>Presage in the US.</b> Diagnostic telemetry is off. Authentication, model delivery and usage logging still involve credentials, device identifiers, IP and session metadata. Presage describes automatic AI Insights with Anthropic for derived measurements, excluding face data. It cannot be disabled. This app requests only blinks, sends no prompts and uses no Insights.</p>
 <details><summary>Retention, deletion and service terms</summary>
 <p>Presage may keep Insights for the account lifetime plus up to 60 days, usage/logs up to 365 days, backups up to 90 days, audit records up to seven years and de-identified data indefinitely. Exceptions apply. Contact support@presagetech.com for deletion. See <a target="_blank" rel="noopener noreferrer" href="https://presagetech.com/legal/privacy-policy#b">SDK privacy policy</a> and <a target="_blank" rel="noopener noreferrer" href="https://presagetech.com/docs/smartspectra-sdk/telemetry-and-privacy">telemetry</a>. Live input may use account credits.</p></details>

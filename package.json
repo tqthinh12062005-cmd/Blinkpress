@@ -3,11 +3,18 @@
   "version": "1.0.0",
   "description": "A hands-free print studio powered by Presage SmartSpectra",
   "private": true,
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "start": "node server.cjs",
-    "test": "node --test input.test.cjs sensor.test.cjs server.test.cjs",
-    "doctor": "node doctor.cjs"
+    "test": "node --test input.test.cjs sensor.test.cjs server.test.cjs connect.test.cjs tickets.test.cjs vault.test.cjs",
+    "doctor": "node doctor.cjs",
+    "quick": "node server.cjs --open --quick"
   },
-  "dependencies": { "@smartspectra/node-sdk": "3.5.0" }
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@napi-rs/keyring": "2.1.3",
+    "@smartspectra/node-sdk": "3.5.0"
+  }
 }

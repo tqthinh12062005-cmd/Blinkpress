@@ -29,6 +29,177 @@
     locked = false;
   let recordEnd,
     recordStarted = false;
+  const quickMode = !offline && new URLSearchParams(location.search).get('quick') === '1';
+  const returnKey = 'blinkpress-local-return';
+  const quickBox = $('quick');
+  let connecting = false, currentMode = 'checking', entryVersion = 0;
+  const returning = () => currentMode === 'saved' || currentMode === 'configured';
+  function quickStatus(text) {
+    $('quickStatus').textContent = text;
+    $('quickStatus').hidden = !text;
+  }
+  function updateButtons() {
+    $('quickStart').disabled = connecting || currentMode === 'checking' ||
+      (!returning() && !$('quickAgree').checked);
+    for (const name of ['remember', 'quickAgree', 'forgetKey', 'quickKey'])
+      $(name).disabled = connecting || currentMode === 'checking';
+  }
+  function accountView(mode) {
+    currentMode = mode;
+    const known = returning();
+    $('quickTitle').textContent = known ? 'Ready when you are.' : 'Six blinks, one comic.';
+    $('accountState').textContent = {
+      checking: 'Checking this device…', saved: 'Presage key saved on this device',
+      empty: 'New to Presage?', configured: 'Using a configured local key',
+      unavailable: 'Credential store unavailable. Sign in for this session.'
+    }[mode];
+    $('createAccount').hidden = known || mode === 'checking';
+    $('forgetKey').hidden = mode !== 'saved';
+    $('quickFallback').hidden = $('agreeRow').hidden = known;
+    $('rememberRow').hidden = mode !== 'empty';
+    $('returnConsent').hidden = !known;
+    $('returnConsent').textContent = 'By enabling the camera, I confirm I’m 18 or older and agree to use the ' +
+       (mode === 'configured' ? 'configured' : 'saved') + ' key, process camera input and record my blink data locally.';
+    $('quickStart').textContent = known ? 'Enable camera & record' : 'Connect & record';
+    $('firstStep').textContent = known ? '01   Start' : '01   Connect';
+    $('firstHint').textContent = known ? 'Enable the camera. Allow access if prompted.' :
+      'Sign in on Presage. Blinkpress retrieves the key for you.';
+    updateButtons();
+  }
+  async function showQuick(message = '') {
+    if (live || recorder.isFinalizing()) return;
+    const entry = ++entryVersion;
+    $('quickAgree').checked = $('remember').checked = false;
+    $('quickFallback').open = $('quickDetails').open = false;
+    $('signupHelp').hidden = true;
+    $('quickKey').value = '';
+    quickStatus(message);
+    accountView('checking');
+    if (!quickBox.open) show('quick');
+    let mode = 'unavailable';
+    try {
+      const response = await post('/quick/state', {});
+      if (response.ok) {
+        const info = await response.json();
+        if (['saved','empty','configured'].includes(info.mode)) mode = info.mode;
+      }
+    } catch {}
+    if (entry !== entryVersion || !quickBox.open) return;
+    accountView(mode);
+  }
+  function dropReturn() {
+    try { sessionStorage.removeItem(returnKey); } catch {}
+  }
+  function startQuickCapture(proof) {
+    dropReturn();
+    if (!proof || document.hidden) return showQuick('Return to this tab and connect again.');
+    closeDialog(quickBox);
+    begin('', proof);
+  }
+  $('createAccount').onclick = () => {
+    $('signupHelp').hidden = false;
+    $('accountState').textContent = 'Register on Presage, then come back here.';
+  };
+  $('quickAgree').onchange = updateButtons;
+  $('forgetKey').onclick = async () => {
+    if (connecting || !quickBox.open || currentMode !== 'saved') return;
+    const version = entryVersion;
+    connecting = true;
+    updateButtons();
+    try {
+      const r = await post('/quick/forget', { forget: true });
+      if (!r.ok) throw Error();
+      $('savedStatus').hidden = true;
+      if (version === entryVersion && quickBox.open) showQuick('Saved key removed from this device.');
+    } catch {
+      if (version === entryVersion && quickBox.open)
+        quickStatus('Removal could not be confirmed. Check your OS credential store.');
+    } finally {
+      connecting = false;
+      updateButtons();
+    }
+  };
+  $('quickStart').onclick = async () => {
+    if (connecting || $('quickStart').disabled || !quickBox.open || live || !quickMode) return;
+    if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) {
+      quickStatus('Open this local address in desktop Chrome or Edge to record.');
+      return;
+    }
+    const version = entryVersion;
+    const grant = returning() ? '' : $('quickKey').value.trim();
+    $('quickKey').value = '';
+    connecting = true;
+    updateButtons();
+    quickStatus('Connecting to SmartSpectra…');
+    try {
+      const response = await post('/quick/start', {
+        consent: true, adult: true, record: true, key: grant,
+        useSaved: currentMode === 'saved', remember: currentMode === 'empty' && $('remember').checked,
+      });
+      if (!response.ok) throw Error();
+      const { proof, redirect } = await response.json();
+      if (version !== entryVersion || !quickBox.open) return;
+      if ((!returning() && !$('quickAgree').checked) || document.hidden) {
+        quickStatus('Setup paused. Confirm again when this tab is visible.');
+        return;
+      }
+      if (redirect) {
+        sessionStorage.setItem(returnKey, proof);
+        location.assign(redirect);
+      } else startQuickCapture(proof);
+    } catch {
+      dropReturn();
+      if (version === entryVersion && quickBox.open)
+        showQuick('Could not connect. Check your connection and retry. If sign-in is unavailable, select Use a key manually. If your saved key expired, forget it first.');
+    } finally {
+      connecting = false;
+      updateButtons();
+    }
+  };
+  function openQuickEntry() {
+    const result = new URLSearchParams(location.search).get('result');
+    let proof;
+    if (result) history.replaceState(null, '', '/?quick=1');
+    if (result === 'resume') {
+      try { proof = sessionStorage.getItem(returnKey); } catch {}
+    }
+    dropReturn();
+    if (proof) return startQuickCapture(proof);
+    showQuick(result ? 'Sign-in cancelled or expired. The camera stayed off. Try again when ready.' : '');
+  }
+  let reviewURL, reviewFile;
+  $('shareTake').onclick = async () => {
+    if (!reviewFile || !$('takeReview').open) return;
+    try {
+      await navigator.share({ files: [reviewFile], title: 'Blinkpress' });
+    } catch (error) {
+      if (error.name !== 'AbortError') $('takeDetails').textContent = 'Use the video in Downloads to share.';
+    }
+  };
+  function clearReview() {
+    if (!reviewURL) return;
+    $('takeVideo').pause();
+    $('takeVideo').removeAttribute('src');
+    $('takeVideo').load();
+    $('takeSave').removeAttribute('href');
+    URL.revokeObjectURL(reviewURL);
+    reviewURL = reviewFile = null;
+    $('shareTake').hidden = true;
+  }
+  window.addEventListener('blinkpress:completed', ({ detail }) => {
+    if (!quickMode || document.hidden || live) return;
+    clearReview();
+    reviewURL = URL.createObjectURL(detail.blob);
+    $('takeVideo').src = $('takeSave').href = reviewURL;
+    $('takeSave').download = 'Blinkpress-Paired.' + (detail.blob.type.includes('mp4') ? 'mp4' : 'webm');
+    $('takeDetails').textContent = detail.blinks + ' accepted blinks · 3 choices · Check Downloads for Blinkpress-Paired.';
+    try {
+      const mime = detail.blob.type.includes('mp4') ? 'video/mp4' : 'video/webm';
+      reviewFile = new File([detail.blob], $('takeSave').download, { type: mime });
+      $('shareTake').hidden = !(navigator.share && navigator.canShare?.({ files: [reviewFile] }));
+    } catch { $('shareTake').hidden = true; }
+    show('takeReview');
+  });
   const dialogOpen = () => Boolean(document.querySelector('dialog[open]'));
   const labels = () =>
     votes.length === 3
@@ -38,7 +209,7 @@
           ...(votes.length ? ['Undo last panel'] : []),
           ...(live ? ['Stop camera'] : []),
         ];
-  const active = () => !dialogOpen() && !document.hidden && !locked && (!live || ready);
+  const active = () => !live?.auto && !dialogOpen() && !document.hidden && !locked && (!live || ready);
   const key = (e) => e.target.closest('button,input,summary,select,a');
   const speed = () => Number($('speed').value);
   const say = (t) => {
@@ -97,23 +268,26 @@
   });
   function paint() {
     const range = (sw.minMs / 1000) + '–' + (sw.windowMs / 1000) + ' s';
-    const rec = recorder.isRecording(),
+    const rec = recorder.isRecording() || !!live?.auto,
       held = armedAt !== null;
     document.body.classList.toggle('live', !!live);
     $('camera').classList.toggle('active', !!live);
     $('camera').disabled = !live && recorder.isFinalizing();
-    $('camText').textContent = live ? 'Stop camera' : offline ? 'Live setup' : 'Use camera';
+    $('camText').textContent = live ? 'Stop camera' : offline ? 'Live setup' : quickMode ? 'Record with camera' : 'Use camera';
     $('undo').disabled = !votes.length || rec;
     $('pause').disabled = rec;
     $('pause').textContent = paused ? 'Resume scan' : 'Pause scan';
     $('pause').setAttribute('aria-pressed', String(paused));
     $('restart').disabled = rec;
-    $('record').disabled = !rec && (!ready || !live);
+    $('record').disabled = !!live?.auto || (!rec && (!ready || !live));
     $('help').disabled = $('privacy').disabled = $('tune').disabled = rec;
     $('traceBox').hidden = $('liveTools').hidden = !live;
-    $('source').textContent = live ? (ready ? 'SmartSpectra · Live' : 'Camera · Waiting') : 'Camera off';
+    $('source').textContent = live ? (ready ? (recorder.isRecording() ? 'REC · SmartSpectra · Live' :
+      'SmartSpectra · Live') : 'Camera · Waiting') : 'Camera off';
     $('count').textContent = live ? samples + ' samples · ' + blinks + ' blinks' : 'Practice';
-    $('action').textContent = locked
+    $('action').textContent = live?.auto && ready
+      ? 'Hold steady. Recording will begin automatically when REC appears.'
+      : locked
       ? 'Recording the ending. Your video will download shortly.'
       : live && !ready
         ? signalMessage || 'Waiting for stable blink samples. Look straight at the camera.'
@@ -175,8 +349,10 @@
       return b;
     });
     opts.replaceChildren(...buttons);
-    move(0);
-    say(prompts[n] + ' ' + labels()[0]);
+    // Quick takes offer Balloon, A flower and The whale first. The scan still
+    // visits every choice. Only a real pair event can commit a recording choice.
+    move(live?.guide && n < 3 ? [1, 1, 0][n] : 0);
+    say(prompts[n] + ' ' + labels()[focus]);
   }
   function restart() {
     note('');
@@ -197,7 +373,7 @@
     note('Comic exported. Check Downloads for the high-resolution PNG.');
   }
   function choose(i, source) {
-    if (locked || dialogOpen() || !Number.isInteger(i) || i < 0 || i >= buttons.length) return;
+    if (live?.auto || locked || dialogOpen() || !Number.isInteger(i) || i < 0 || i >= buttons.length) return;
     if (recorder.isRecording() && source !== 'blink') return;
     dropHold();
     scanAt = performance.now();
@@ -260,6 +436,7 @@
     c.stroke();
   }
   function invalidate(t) {
+    if (live?.auto) live.warm = null;
     recorder.invalidate();
     ready = false;
     signalMessage = t;
@@ -271,7 +448,21 @@
   }
   function event(msg) {
     const now = performance.now();
-    if (msg.type === 'error') return endLive(msg.message);
+    if (msg.type === 'error') {
+      const retry = live?.auto && !document.hidden;
+      endLive(msg.message);
+      if (retry) showQuick(/authentication failed/i.test(msg.message)
+        ? 'Presage declined the key. If it is saved, forget it and connect again.'
+        : msg.message + ' Check your camera and account before trying again.');
+      return;
+    }
+    if (msg.type === 'remembered') {
+      $('savedStatus').textContent = msg.saved
+        ? 'Key saved on this device. You can skip sign-in next time.'
+        : 'Could not confirm local storage. You can still record this session.';
+      $('savedStatus').hidden = false;
+      return;
+    }
     if (msg.type === 'session') {
       live.id = msg.id;
       return;
@@ -293,6 +484,18 @@
       signalMessage = '';
       resetInput();
       paint();
+    }
+    if (live.auto) {
+      // Require a fresh baseline and a sustained stream. No practice event
+      // or pre-recording pair can be carried into the recorded comic.
+      live.warm ??= { since: now, samples: 0 };
+      live.warm.samples++;
+      if (dialogOpen() || document.hidden || msg.closed || now - live.warm.since < 1000 ||
+          live.warm.samples < 4) return;
+      live.auto = false;
+      live.warm = null;
+      startRecording();
+      if (!live || !recorder.isRecording()) return;
     }
     samples++;
     trace.push(msg.closed);
@@ -340,9 +543,10 @@
     resetInput();
     render();
   }
-  async function begin(key) {
-    if (live || offline || recorder.isFinalizing() || document.hidden || !key) return;
-    const id = (live = { abort: new AbortController() });
+  async function begin(key, proof = '') {
+    if (live || offline || recorder.isFinalizing() || document.hidden || (!key && !proof)) return;
+    const id = (live = { abort: new AbortController(), started: performance.now(), auto: !!proof, guide: !!proof });
+    $('savedStatus').hidden = true;
     signalMessage = 'Starting SmartSpectra. Allow camera access if asked.';
     note('');
     restart();
@@ -358,13 +562,17 @@
           });
     }, 2000);
     try {
-      let request = post('/capture', { key, consent: true }, { signal: id.abort.signal });
-      key = '';
+      const body = proof ? { consent: true, proof, record: true } : { key, consent: true };
+      let request = post('/capture', body, { signal: id.abort.signal });
+      key = proof = body.key = body.proof = '';
       const response = await request;
       if (live !== id) return;
       if (!response.ok) {
         const msg = await response.text();
-        if (live === id) endLive(msg);
+        if (live === id) {
+          endLive(msg);
+          if (id.auto && !document.hidden) showQuick(msg);
+        }
         return;
       }
       const stream = response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -379,7 +587,10 @@
       }
       if (live === id) endLive('Camera session ended.');
     } catch {
-      if (live === id) endLive('Camera service unavailable. Check the local server and SDK.');
+      if (live === id) {
+        endLive('Camera service unavailable. Check the local server and SDK.');
+        if (id.auto && !document.hidden) showQuick('Reopen the launcher and keep the terminal open during sign-in and recording.');
+      }
     }
   }
   function show(id) {
@@ -397,6 +608,13 @@
     if (!d.open) return;
     d.close();
     if (d.id === 'consent') $('grant').reset();
+    if (d.id === 'quick') {
+      entryVersion++;
+      $('quickAgree').checked = $('remember').checked = false;
+      $('quickKey').value = '';
+      $('quickStart').disabled = true;
+    }
+    if (d.id === 'takeReview') clearReview();
     if (d.id === 'settings') {
       clearPace();
       $('pace').open = false;
@@ -422,7 +640,8 @@
   };
   $('tune').onclick = () => show('settings');
   $('camera').onclick = () =>
-    live ? endLive('Camera stopped. Continue with manual controls.') : $('privacy').click();
+    live ? endLive('Camera stopped. Continue with manual controls.') :
+      quickMode ? showQuick() : $('privacy').click();
   $('grant').onsubmit = (e) => {
     e.preventDefault();
     const secret = $('key').value.trim();
@@ -441,6 +660,9 @@
   };
   $('yesRecord').onclick = () => {
     closeDialog($('recordAsk'));
+    startRecording();
+  };
+  function startRecording() {
     if (!ready || !live) {
       note('Waiting for a stable signal. Try recording again when ready.');
       return;
@@ -450,7 +672,8 @@
     drawTrace();
     restart();
     recorder.start();
-  };
+    if (quickMode && live && !recorder.isRecording()) endLive('Recording unavailable. Use desktop Chrome or Edge.');
+  }
   $('restart').onclick = () => {
     if (!recorder.isRecording()) {
       restart();
@@ -576,7 +799,7 @@
       e.preventDefault();
       return;
     }
-    if (e.metaKey || e.altKey || e.ctrlKey || recorder.isRecording()) return;
+    if (e.metaKey || e.altKey || e.ctrlKey || recorder.isRecording() || live?.auto) return;
     if (['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(e.key)) {
       e.preventDefault();
       defocus();
@@ -598,12 +821,21 @@
     if (live) endLive('Camera stopped because the page was hidden.');
     closeDialog($('consent'));
     closeDialog($('recordAsk'));
+    $('quickKey').value = '';
+    if (quickBox.open) {
+      $('quickAgree').checked = false;
+      updateButtons();
+    }
     clearPace();
     $('grant').reset();
   }
   document.addEventListener('visibilitychange', () => (document.hidden ? hide() : resetInput()));
   window.addEventListener('pagehide', hide);
   function tick(now) {
+    if (live?.auto && now - live.started > 90000) {
+      endLive('Camera stopped.');
+      if (!document.hidden) showQuick('No stable signal arrived in 90 seconds. Check permissions, lighting and camera access.');
+    }
     if (live && ready && now - lastWall > 1500)
       invalidate('Signal paused. Look toward the camera in steady light.');
     if (active()) {
@@ -628,5 +860,9 @@
   $('grant').hidden = !!offline;
 
   render();
+  if (quickMode) {
+    $('speed').value = '5000';
+    openQuickEntry();
+  }
   requestAnimationFrame(tick);
 })();

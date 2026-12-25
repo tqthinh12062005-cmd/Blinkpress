@@ -180,7 +180,7 @@
     label(phase, 1086, 429, 22, state.armed ? red : teal, 700);
     label(state.prints + ' / 3 choices', 1556, 429, 21, ink, 700, sans, 'right');
     const headline =
-      state.headline || (state.finished ? 'Your story is ready.' : 'Watch the highlight.');
+      !ready ? 'Waiting for a stable signal.' : state.headline || (state.finished ? 'Your story is ready.' : 'Watch the highlight.');
     ctx.font = '700 31px ' + serif;
     const lines = [''];
     for (const word of headline.split(/\s+/)) {

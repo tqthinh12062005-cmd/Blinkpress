@@ -12,9 +12,14 @@ function launchWorker() {
   return fork(path.join(__dirname, 'worker.cjs'), [], {
     stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
     windowsHide: true,
+    env: Object.fromEntries(Object.entries(process.env).filter(([k]) =>
+      !/KEY|CREDENTIAL|TOKEN|PASSWORD|SECRET|NODE_OPTIONS|DEBUG/i.test(k))),
   });
 }
-function createServer(openWorker = launchWorker) {
+function createServer(openWorker = launchWorker, options = {}) {
+  const memory = options.quick && options.vault && require('./vault.cjs').remembered(options.vault);
+  const broker = options.quick && require('./tickets.cjs').tickets(
+    options.connect || require('./connect.cjs'), options.configuredKey, memory);
   let active = null;
   const server = http.createServer(async (req, res) => {
     const host = '127.0.0.1:' + server.address().port;
@@ -32,6 +37,12 @@ function createServer(openWorker = launchWorker) {
       res.end(msg);
     }
     if (req.headers.host !== host) return end(403, 'Local address only.');
+    if (broker && req.method === 'GET' && req.url.startsWith('/oauth/callback?')) {
+      const result = broker.callback(new URLSearchParams(req.url.slice(req.url.indexOf('?') + 1)));
+      res.writeHead(303, { Location: '/?quick=1&result=' + result });
+      return res.end();
+    }
+    if (broker && /^\/\?quick=1(?:&result=(?:resume|cancelled|invalid))?$/.test(req.url)) req.url = '/';
     if (req.method === 'GET' && pages.has(req.url)) {
       const filename = pages.get(req.url);
       const mime = { '.js': 'application/javascript', '.css': 'text/css', '.html': 'text/html' }[
@@ -43,7 +54,8 @@ function createServer(openWorker = launchWorker) {
         res.end(data);
       });
     }
-    if (req.method !== 'POST' || !['/capture', '/lease', '/stop'].includes(req.url))
+    if (req.method !== 'POST' || (!(broker && ['/quick/start', '/quick/state', '/quick/forget'].includes(req.url)) &&
+        !['/capture', '/lease', '/stop'].includes(req.url)))
       return end(404, 'Unavailable');
     if (req.headers.origin !== 'http://' + host || req.headers['content-type'] !== 'application/json')
       return end(403, 'Local studio origin required.');
@@ -58,11 +70,37 @@ function createServer(openWorker = launchWorker) {
     } catch {
       return end(400, 'Invalid input.');
     }
+    if (broker && req.url === '/quick/state') {
+      const mode = options.configuredKey ? 'configured' :
+        memory ? await memory.state() : 'unavailable';
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ mode }));
+    }
+    if (broker && req.url === '/quick/forget') {
+      if (active || broker.busy()) return end(409, 'End the session before disconnecting.');
+      if (!memory || body?.forget !== true) return end(400, 'Choose Forget saved key to continue.');
+      broker.clear();
+      const removed = await memory.forget();
+      return removed ? end(200, 'Local key removed.') : end(503, 'Cannot confirm removal. Check the OS credential store.');
+    }
+    if (broker && req.url === '/quick/start') {
+      if (active) return end(409, 'Stop the active camera session first.');
+      const ticket = await broker.start('http://' + host, body);
+      if (!ticket) return end(400, 'Could not connect. Check your account or try a local key.');
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify(ticket));
+    }
     if (req.url !== '/capture') {
       if (!active || body?.id !== active.id || active.stopping) return end(409, 'Session ended.');
       if (req.url === '/stop') active.stop();
       else active.ping = Date.now();
       return end(200, 'OK');
+    }
+    let requestedSave = false;
+    if (broker && body?.proof) {
+      if (active) return end(409, 'Stop the active camera session first.');
+      body.key = await broker.consume(body, () => { requestedSave = true; });
+      if (!body.key) return end(401, 'Sign-in was not completed. Reconnect or use a local key.');
     }
     if (body?.consent !== true || typeof body.key !== 'string' || !body.key.trim())
       return end(400, 'Consent and a Presage key are required.');
@@ -74,6 +112,9 @@ function createServer(openWorker = launchWorker) {
     } catch {
       return end(500, 'Camera service could not start.');
     }
+    // An approved key is eligible for storage only when the native worker
+    // actually delivers the first stable sample in this camera session.
+    let awaitingSample = requestedSave ? body.key.trim() : null;
     const now = Date.now();
     const slot = (active = { id: randomUUID(), ping: now, stopping: false, stop });
     res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8' });
@@ -94,6 +135,7 @@ function createServer(openWorker = launchWorker) {
     function stop() {
       if (slot.stopping) return;
       slot.stopping = true;
+      awaitingSample = null;
       clearInterval(check);
       if (!res.writableEnded) res.end();
       if (child.connected) child.send({ type: 'stop' }, () => {});
@@ -104,9 +146,14 @@ function createServer(openWorker = launchWorker) {
     child.on('message', (message) => {
       if (!message) return;
       const { type, closed, at, ok } = message;
-      if (type === 'sample' && typeof closed === 'boolean' && Number.isFinite(at))
+      if (type === 'sample' && typeof closed === 'boolean' && Number.isFinite(at)) {
+        if (awaitingSample && !slot.stopping && !res.destroyed && !res.writableEnded) {
+          const saving = memory.save(awaitingSample);
+          awaitingSample = null;
+          saving.then((saved) => write({ type: 'remembered', saved }));
+        }
         write({ type, closed, at });
-      else if (type === 'status')
+      } else if (type === 'status')
         write({ type, ok: ok === true, message: String(message.message).slice(0, 180) });
       else if (type === 'error') {
         write({ type, message: String(message.message).slice(0, 180) });
@@ -133,20 +180,25 @@ function createServer(openWorker = launchWorker) {
     });
     body.key = '';
   });
-  server.endSession = () => active?.stop();
+  server.endSession = () => { active?.stop(); if (broker) broker.clear(); };
+  server.once('close', () => { if (broker) broker.clear(); });
   return server;
 }
 module.exports = { createServer };
 if (require.main === module) {
-  const server = createServer();
-  const port = Number(process.env.BLINKPRESS_PORT || 4173);
+  const quick = process.argv.includes('--quick');
+  const configuredKey = quick ? process.env.SMARTSPECTRA_API_KEY?.trim() : null;
+  delete process.env.SMARTSPECTRA_API_KEY;
+  const vault = quick ? require('./vault.cjs').credentialStore() : null;
+  const server = createServer(launchWorker, { quick, configuredKey, vault });
+  const port = Number(process.env.BLINKPRESS_PORT || (quick ? 0 : 4173));
   server.on('error', (e) => {
     if (e.code === 'EADDRINUSE') return server.listen(0, '127.0.0.1');
     console.error('Local server unavailable. ' + e.code);
     process.exit(1);
   });
   server.once('listening', () => {
-    const url = 'http://127.0.0.1:' + server.address().port;
+    const url = 'http://127.0.0.1:' + server.address().port + (quick ? '/?quick=1' : '');
     console.log(
       '\n  Blinkpress  /  The Night Post\n  Open ' +
         url +
