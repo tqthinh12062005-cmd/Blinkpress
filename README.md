@@ -4,21 +4,25 @@
 
 **[Download the SmartSpectra recorder for desktop](https://github.com/tqthinh12062005-cmd/Blinkpress/raw/refs/heads/main/Blinkpress-OneClick.zip)** · [Setup and recording](#run-the-desktop-smartspectra-edition) · [Verification checklist](VALIDATION.md)
 
-The desktop edition uses Presage SmartSpectra for webcam input. **A live SmartSpectra webcam run has yet to be verified.** The two videos below show different ways to test Blinkpress without a webcam.
+The desktop edition uses Presage SmartSpectra for webcam input. **A live SmartSpectra webcam run has yet to be verified.** The demos below can be viewed without a camera or account.
 
 ## Six blinks, one comic
 
-[![Watch the 45-second illustrated demo](Blinkpress-Synthetic.jpg)](https://blinkpress-studio.pairedravioli32.chatgpt.site/demo/)
+[![Watch Blinkpress, portrait edition](Blinkpress-Portrait.jpg)](https://blinkpress-studio.pairedravioli32.chatgpt.site/portrait/)
 
-**[Watch by chapter](https://blinkpress-studio.pairedravioli32.chatgpt.site/demo/)** · [Download MP4](https://github.com/tqthinh12062005-cmd/Blinkpress/raw/refs/heads/main/Blinkpress-Synthetic.mp4) · [English captions](Blinkpress-Synthetic.vtt) · [Reproduce the test](VALIDATION.md#reproduce-the-synthetic-demo)
+**[Watch by chapter](https://blinkpress-studio.pairedravioli32.chatgpt.site/portrait/)** · [Download MP4](https://github.com/tqthinh12062005-cmd/Blinkpress/raw/refs/heads/main/Blinkpress-Portrait.mp4) · [English captions](Blinkpress-Portrait.vtt) · [Reproduce the portrait test](VALIDATION.md#reproduce-the-portrait-test)
 
-At 00:05, watch a pair of illustrated eyes in slow motion. The first blink holds the highlighted choice. The second confirms it. At 00:12, follow three pairs at normal speed as Pip gets a balloon, turns a spark into a flower and delivers it to a whale.
+The first blink holds the highlighted choice. The next confirms it. Watch the pair in slow motion at 00:05, then follow the chart at 00:12. A balloon carries Pip into the sky. A spark becomes a flower. A whale receives an unexpected gift.
 
-The film visualizes a **synthetic input test**. MediaPipe analyzed 400 frames of a drawing. A separate test encoded the six resulting pulses using SmartSpectra's message format and passed them through Blinkpress. The controls registered three holds and three choices. No participant or camera was involved.
+**Portrait edition** uses a photorealistic animated face as simulated input. MediaPipe measured eye movement in 400 frames. The six detected blinks were paired at intervals of 760, 640 and 880 ms. A separate test passed the samples through the SmartSpectra message codec and the Blinkpress controls. That test registered three holds and three choices.
+
+**Illustrated edition** · [Watch the original drawing](https://blinkpress-studio.pairedravioli32.chatgpt.site/demo/) · [Reproduce the drawing test](VALIDATION.md#reproduce-the-synthetic-demo)
+
+The previous animation used a drawing and a consistent 760 ms interval. Both animations use fictional characters. Neither contains webcam footage.
 
 **Original eye-tracker replay** · [Watch on DEV](https://dev.to/quc_thnh_trnh/blinkpress-draw-a-four-panel-comic-with-six-blinks-1p5k#demo) · [Download the replay MP4](https://github.com/tqthinh12062005-cmd/Blinkpress/raw/refs/heads/main/Blinkpress-Replay.mp4) · [Open the offline replay](https://github.com/tqthinh12062005-cmd/Blinkpress/raw/refs/heads/main/Blinkpress-Replay.html)
 
-The second film replays previously recorded eye-tracker events. See the source and credit below.
+This film replays previously recorded eye-tracker events. See the source and credit below.
 
 ## Play in a browser
 
@@ -142,7 +146,7 @@ The decoder sorts batched detections by SDK timestamp and drops duplicates. The 
 
 ## Consent and data handling
 
-The illustrated film and reproduction scripts need no camera access. [Blinkpress-Local.html](Blinkpress-Local.html) contains the separate MediaPipe edition used by the drawing test. If you open it directly, webcam play is optional. The desktop Presage edition has its own consent flow.
+The portrait and illustrated films and their reproduction scripts need no camera access. [Blinkpress-Local.html](Blinkpress-Local.html) contains the separate MediaPipe edition used by the drawing test. If you open it directly, webcam play is optional. The desktop Presage edition has its own consent flow.
 
 - **Before capture** each camera session requires an adult’s consent. The guided recorder asks for permission to process camera input and record the blink trace together. Manual mode asks separately before recording. The browser is a local controller. The native SDK opens the camera and uses no microphone. The local HTTP server is intended for one trusted computer. Do not expose it through a tunnel or reverse proxy.
 - **Account access.** Guided sign-in opens Presage in your browser. Blinkpress asks the [SmartSpectra MCP service](https://presagetech.com/docs/smartspectra-sdk/mcp-server) for `api_keys:read` and calls only `api_keys.get`. Sign-in uses a short-lived return identifier in this tab’s session storage. The local Node process handles OAuth tokens in memory. Blinkpress never requests your Presage password or rotates your key. You can instead supply your own key locally.
@@ -161,4 +165,4 @@ If preflight fails, install the supported Node architecture and run `npm ci` aga
 
 ## Credits
 
-Created for [Presage SmartSpectra SDK Challenge, Round Two](https://dev.to/challenges/presage-2026-12-09). The project was developed with extensive OpenAI Codex assistance, including concept, software, programmatic artwork, tests and documentation. The SDK and native runtimes are proprietary to Presage and installed from npm. See the [Node guide](https://presagetech.com/docs/smartspectra-sdk/nodejs), [metric configuration](https://presagetech.com/docs/smartspectra-sdk/nodejs/metrics) and [data schema](https://presagetech.com/docs/smartspectra-sdk/data-types). No Presage native runtime is redistributed. The Local edition embeds MediaPipe Tasks Vision and the Face Landmarker model. See *Software credits and license notices* in that file. The studio and replay include the licenses for Fraunces, DM Sans and DM Mono. Both films share an original AI-generated instrumental soundtrack. Videos from the desktop recorder are silent.
+Created for [Presage SmartSpectra SDK Challenge, Round Two](https://dev.to/challenges/presage-2026-12-09). The project was developed with extensive OpenAI Codex assistance, including concept, software, programmatic artwork, tests and documentation. The SDK and native runtimes are proprietary to Presage and installed from npm. See the [Node guide](https://presagetech.com/docs/smartspectra-sdk/nodejs), [metric configuration](https://presagetech.com/docs/smartspectra-sdk/nodejs/metrics) and [data schema](https://presagetech.com/docs/smartspectra-sdk/data-types). No Presage native runtime is redistributed. The Local edition embeds MediaPipe Tasks Vision and the Face Landmarker model. See *Software credits and license notices* in that file. The studio and replay include the licenses for Fraunces, DM Sans and DM Mono. The films share an original AI-generated instrumental soundtrack. Videos from the desktop recorder are silent.

@@ -18,6 +18,34 @@ Nine additional Chromium scenarios used simulated authorization, a test credenti
 
 The browser checks ran separately from `npm test`. The public replay uses previously recorded eye-tracker events. A successful test, a replay or a Paired filename alone cannot verify SmartSpectra on a physical camera.
 
+## Reproduce the portrait test
+
+[Watch the film](https://blinkpress-studio.pairedravioli32.chatgpt.site/portrait/) · [Inspect the input](portrait-frames.png) · [Pulse trace](portrait-trace.json) · [Expected result](portrait-result.json)
+
+The film follows an animated portrait of a fictional adult. Four poses represent the eyelids at different stages of a blink. [The animation sequence](portrait.js) schedules six closures across 400 frames at 25 fps. The opening and slow-motion shots repeat the first pair. The complete 16-second trace starts at 00:12.
+
+Use the repository root with Node 24 and Python in a virtual environment. Dependency installation needs internet access. The two tests run without a webcam, a participant, a Presage account or an API key.
+
+```sh
+npm ci --ignore-scripts
+python -m pip install playwright
+python -m playwright install chromium
+python check-portrait.py
+node portrait-check.cjs
+```
+
+The [first test](check-portrait.py) uses the MediaPipe model and blink logic embedded in [Blinkpress-Local.html](Blinkpress-Local.html). The browser runs offline, with ten warm-up frames before measurement. The test compares all 400 pulse flags and timestamps against the saved trace. Set the optional `CHROMIUM` variable to an installed Chromium executable to reuse it. Results can vary with browser and model versions.
+
+The [second test](portrait-check.cjs) reads the saved trace, encodes each sample with the SmartSpectra 3.5.0 protobuf codec and sends it through the production adapter and blink switch. The test supplies the callbacks, valid status and stable tracking. It compares all 400 decoded values, then checks the sequence of holds and confirmations. One true flag marks a reopening. The clock starts at 1,000 ms.
+
+| Pair | Hold (ms) | Confirm (ms) | Interval | Film time of confirmation |
+| --- | ---: | ---: | ---: | --- |
+| Balloon | 3,840 | 4,600 | 760 ms | 00:15.60 |
+| Flower | 8,040 | 8,680 | 640 ms | 00:19.68 |
+| Whale | 11,960 | 12,840 | 880 ms | 00:23.84 |
+
+Both tests passed on the development machine. The film uses the measured actions to time its story panels. The test asserts the action sequence, while the film supplies the highlighted options. Live Presage authentication, webcam capture and native detection remain unverified.
+
 ## Reproduce the synthetic demo
 
 [Watch the film](https://blinkpress-studio.pairedravioli32.chatgpt.site/demo/) · [Input trace](synthetic-frames.json) · [Expected output](synthetic-result.json)
