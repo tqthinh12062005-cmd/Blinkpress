@@ -1,18 +1,47 @@
 # Reproducing a run
 
-## What was actually tested
+## SmartSpectra webcam recording
 
-On December 25, 2026, the development computer ran Node 24 on Linux x64 with SmartSpectra 3.5.0. **Live webcam verification is still open.** No camera, participant, account credentials or live session were used.
+[Open the original WebM](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial.webm) · [Looping preview](Blinkpress-Partial.gif) · [Camera adapter](sensor.cjs) · [Pair logic](input.js) · [Recorder](recorder.js)
+
+The creator recorded a short session on Windows. Follow the yellow `face.blinking.detected` trace under **SmartSpectra Node SDK 3.5.0**. The table reports what is visible in individual frames. Times are video presentation timestamps, so subtracting them does not give the exact interval between SDK detections.
+
+| Video time | Samples | Blinks | Visible result |
+| ---: | ---: | ---: | --- |
+| 0.000 s | 1 | 0 | Scanning begins on Balloon. |
+| 0.679 s | 14 | 1 | The first detection holds Balloon. |
+| 1.748 s | 45 | 1 | The hold expires. The counter stays at 0/3. |
+| 2.462 s | 65 | 2 | A new detection holds Balloon. |
+| 2.866 s | 76 | 3 | Balloon is confirmed. Pip takes flight and the counter advances to 1/3. |
+| 5.832 s | 122 | 3 | The last frame highlights A flower. That option is still pending. |
+
+The **Partial** label stays with the file. This take demonstrates a hold expiring and a pair advancing one panel. It ends before the next two choices and the final comic. The recording alone cannot authenticate a physical device or establish detection accuracy. The animated examples below are separate experiments.
+
+All 30 frames of the 5.932-second VP8 WebM decoded at 1280 × 720. The file has no audio track, face image or visible credentials. Only the filename changed for publication. The preview uses all 30 frames at 960 × 540 with timing rounded to the nearest hundredth of a second.
+
+To check the original after downloading it, run the following commands in a terminal with FFmpeg and a SHA-256 utility.
+
+```sh
+ffprobe -v error -count_frames -show_entries stream=codec_name,width,height,nb_read_frames:format=duration Blinkpress-Partial.webm
+ffmpeg -v error -xerror -i Blinkpress-Partial.webm -f null -
+sha256sum Blinkpress-Partial.webm
+```
+
+Expected SHA-256 for the original WebM is `46d692615dfa4466bb0d41fb721de2d7f827859fd8c4f3c37648cfc3d5a7e684`.
+
+## Software checks
+
+The automated checks ran separately on Linux x64 with Node 24 and SmartSpectra 3.5.0. They used no webcam, live account or participant.
 
 | Check | Observed result |
 | --- | --- |
 | Native library and SDK codec | Loaded the installed native binary and round-tripped a blink message. |
 | Device discovery | The SDK returned **0 cameras**. The strict check exited with code 2. No permission or account test was attempted. |
-| `npm test` | **58 passed, 0 failed** with controlled inputs. Four delayed observations from a period of invalid tracking produced zero choices. Three valid pairs in synthetic SDK messages produced three choices. |
+| `npm test` | **62 passed, 0 failed** with controlled inputs. Four delayed observations from a period of invalid tracking produced zero choices. Three valid pairs in synthetic SDK messages produced three choices. |
 | Local Chromium 141, synthetic events | A 940 ms source interval still paired when the browser received the edges more than 1.1 seconds apart. Enter and Space could not advance the story during recording. |
-| Local recorder, synthetic events | Six accepted edges produced three panel changes, auto-stop and one completion event. Stopping after one panel produced a Partial file with no completion event. Both test files decoded as 1600 × 900 H.264 with no audio track. The clips were marked as simulated and deleted. |
+| Local recorder, synthetic events | With MediaRecorder and canvas stream capture disabled, Chromium produced a 14-frame Partial after one choice and a 61-frame Paired after three choices. Both VP8 WebM files decoded at 1280 × 720 with no audio track. These synthetic test clips were deleted. |
 
-The guided recorder was also installed from a cleanly extracted ZIP on Linux x64. It downloaded Node.js 24.24.0, installed the locked dependencies, loaded SmartSpectra and passed the 58 checks. A repeat launch opened the local recorder with the camera off. Windows and macOS still need hardware testing.
+The cleanly extracted desktop ZIP loaded SmartSpectra on Linux x64, checked the native codec and passed all 62 software tests. The webcam excerpt above came from a separate Windows session. The full hardware checklist below remains open.
 
 Nine additional Chromium scenarios used simulated authorization, a test credential store and synthetic input. They covered registration navigation, successful sign-in and recording, a return visit with a saved key, opting out of storage, missing stable samples, storage errors, denied authorization and a mismatched callback. No actual account was created, no real API key was retrieved and OS credential persistence was not verified.
 
@@ -92,6 +121,7 @@ Use Node 24 and run `npm ci --ignore-scripts`, `npm run doctor` and `npm test`. 
 | Input | A single blink never chooses. Rising edges trigger pair logic. Noise, replay, prolonged highs, gaps, cooldown and adjustable timing have separate tests. |
 | Sensor adapter | Stable and batched samples pass the installed SDK protobuf codec. Invalid tracking blocks them. A second start, late callbacks, bad payload, failure during stop and missing keys are handled. |
 | Recorder | A separate switch checks the sample stream against each panel change. Interrupted, stale or skipped endings and unmatched actions cannot qualify. Undo removes a panel. |
+| WebM | Checks timestamp order, frame validation, duration and seeking across clusters. |
 | Account | Simulated browser authorization covers read-only key retrieval, rejected callbacks, sign-in expiry and single-use returns. |
 | Credential store | Tests check opt-in, stable-sample gating, readback, failed storage, deletion and reconnect with a test key. |
 | HTTP | Only the local origin can start a consented session. Simultaneous ownership is blocked. Credentials stay out of responses. A dropped stream, lost lease or worker failure closes capture. |
@@ -104,14 +134,14 @@ Use Node 24 and run `npm ci --ignore-scripts`, `npm run doctor` and `npm test`. 
 
 ## Hardware acceptance checklist
 
-Run on an authorized computer with a consenting adult before claiming a live demonstration. This checklist is intentionally prospective. The development workspace had no webcam.
+Use this procedure to evaluate a complete three-choice run with a consenting adult on an authorized computer. The short recording above covers the first choice.
 
-### Minimal live recording
+### Complete live recording
 
 1. Confirm that the default source is a physical webcam. Run the [guided recorder](README.md#record-without-showing-your-face). Keep the terminal open. Before you consent, check that the camera is off.
 2. Sign in with your own authorized Presage account and approve read-only key access, or use a locally configured key. Allow camera access. Confirm the camera indicator and wait for **REC · SmartSpectra · Live**. A rising sample count and a changing detection trace should appear.
 3. Complete three choices using only blink pairs. Check that a first blink holds the marker and that a second confirms the same choice. Wait through the four-second ending. Confirm that the camera turns off.
-4. Review the entire downloaded video. It should show the SmartSpectra trace and counts, choices changing after blink pairs, and the final comic. Check that it contains no face, audio or credentials. **Paired** means the recorder checked the illustrated stages, ongoing samples during the ending and local decoding of the first frame. Repeat any **Partial** take.
+4. Review the entire downloaded video. It should show the SmartSpectra trace and counts, choices changing after blink pairs, and the final comic. Check that it contains no face, audio or credentials. **Paired** means the recorder checked the illustrated stages, ongoing samples during the ending and local decoding of the first frame. Keep **Partial** excerpts labeled with the actual number of choices. A complete run requires all three choices and the ending.
 5. Keep the clip private unless the person recorded has agreed to public sharing of blink data. After any authorized publication, check playback and the repository from a signed-out browser and compare the article with the actual recording.
 
 ### Additional checks for maintainers

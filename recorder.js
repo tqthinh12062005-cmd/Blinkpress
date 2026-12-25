@@ -69,7 +69,7 @@
   }
   const W = 1600,
     H = 900,
-    FPS = 24,
+    FPS = 10,
     HISTORY = 120;
   const ink = '#142e34',
     teal = '#155750',
@@ -238,135 +238,201 @@
     );
   }
 
-  function checkFirstFrame(url) {
-    return new Promise((resolve) => {
+  // Each frame is an independent VP8 picture, extracted from a lossy WebP.
+  // This path never creates camera/audio tracks or starts MediaRecorder.
+  const outputWidth = 1280, outputHeight = 720;
+  const soft = { alpha: false, willReadFrequently: true };
+  function surface(w, h) {
+    const el = document.createElement('canvas');
+    el.width = w;
+    el.height = h;
+    const ctx = el.getContext('2d', soft);
+    if (!ctx) throw Error('No canvas');
+    return { el, ctx };
+  }
+  function picture(el) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(Error('WebP timeout')), 4200);
+      el.toBlob(blob => {
+        clearTimeout(timer);
+        if (!blob || blob.type !== 'image/webp' || !blob.size) return reject(Error('WebP unavailable'));
+        blob.arrayBuffer().then(data => resolve(new Uint8Array(data)), reject);
+      }, 'image/webp', 0.83);
+    });
+  }
+  // Read a small area of the artwork, not merely a paper border or label.
+  function showsArt(ctx, x, y, w, h) {
+    if (ctx.isContextLost?.()) return false;
+    // At least two colors in the central part of the comic.
+    const pix = ctx.getImageData(Math.floor(x + w * .17), Math.floor(y + h * .39),
+      Math.max(2, Math.floor(w * .64)), 3).data;
+    let low = 765, high = 0;
+    for (let i = 0; i < pix.length; i += 4) {
+      const sum = pix[i] + pix[i + 1] + pix[i + 2];
+      low = Math.min(low, sum);
+      high = Math.max(high, sum);
+    }
+    return high > 72 && high - low > 14;
+  }
+  function playable(url, probe = false) {
+    return new Promise(resolve => {
       const video = document.createElement('video');
-      function done(ok) {
-        clearTimeout(timeout);
+      const done = ok => {
+        clearTimeout(timer);
         video.onloadeddata = video.onerror = null;
         video.removeAttribute('src');
         video.load();
         resolve(ok);
-      }
-      const timeout = setTimeout(() => done(false), 5000);
-      video.muted = true;
+      };
+      const timer = setTimeout(() => done(false), 5500);
       video.preload = 'auto';
-      video.onloadeddata = () => done(video.videoWidth === W && video.videoHeight === H);
+      video.muted = true;
       video.onerror = () => done(false);
+      video.onloadeddata = () => {
+        try {
+          if (video.videoWidth !== outputWidth || video.videoHeight !== outputHeight) return done(false);
+          const { ctx } = surface(160, 90);
+          ctx.drawImage(video, 0, 0, 160, 90);
+          done(probe ? showsArt(ctx, 0, 0, 160, 90) : showsArt(ctx, 5, 12, 99, 66));
+        } catch { done(false); }
+      };
       video.src = url;
     });
+  }
+  async function selfTest() {
+    const { el, ctx } = surface(outputWidth, outputHeight);
+    const mux = new window.BlinkWebM(outputWidth, outputHeight);
+    for (let i = 0; i < 2; i++) {
+      const art = surface(1008, 672);
+      window.NightPost.draw(art.el, i ? [1] : []);
+      if (!showsArt(art.ctx, 0, 0, 1008, 672)) return false;
+      ctx.fillStyle = ink;
+      ctx.fillRect(0, 0, el.width, el.height);
+      ctx.drawImage(art.el, 136, 24);
+      mux.add(await picture(el), i * 200);
+    }
+    const url = URL.createObjectURL(mux.finish(400));
+    try { return await playable(url, true); }
+    finally { URL.revokeObjectURL(url); }
   }
 
   window.makeRecorder = ({ canvas, read, notify }) => {
     let session = null;
-
     function stop() {
       const s = session;
       if (!s || s.ending) return;
       s.ending = true;
-      clearInterval(s.loop);
+      clearTimeout(s.loop);
       clearTimeout(s.limit);
-      if (s.writer.state !== 'inactive') s.writer.stop();
-      s.stream.getTracks().forEach((track) => track.stop());
+      s.duration = Math.max(1, Math.round(performance.now() - s.started));
+      // Release the live lease even if an encoder callback is still pending.
+      queueMicrotask(() => finish(s));
     }
-
     async function finish(s) {
-      if (s !== session) return;
-      stop();
-      if (s.error || !s.chunks.length) {
+      if (session !== s) return;
+      notify('Camera off. Checking your WebM recording…', false);
+      try {
+        await s.writing;
+        if (!s.mux.count || !s.received || !s.rendered) {
+          session = null;
+          notify(s.error || 'Recording stopped before the first frame. Wait for REC and keep the tab visible.', false);
+          return;
+        }
+        const blob = s.mux.finish(Math.max(s.duration, s.lastTime + 100));
+        const url = URL.createObjectURL(blob);
+        const decodes = await playable(url).catch(() => false);
+        const complete = !s.error && decodes && s.check.complete;
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = (complete ? 'Blinkpress-Paired-' : 'Blinkpress-Partial-') +
+          new Date().toISOString().replace(/[:.]/g, '-') + '.webm';
+        document.body.appendChild(link);
+        try { link.click(); } finally { link.remove(); }
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
         session = null;
-        notify('No video saved. Try a recent desktop Chrome or Edge browser.', false);
-        return;
-      }
-      if (!s.received || !s.rendered) {
+        const message = complete
+          ? 'Three paired choices and the ending were shown. Check Downloads or save another copy.'
+          : s.error ? 'Partial take. ' + s.error
+          : !decodes ? 'Partial take. Playback or artwork could not be verified. Review the WebM.'
+          : 'Partial take. Finish three pairs and keep the signal steady through the ending.';
+        notify(message, false);
+        if (complete) {
+          window.dispatchEvent(new CustomEvent('blinkpress:completed', { detail: { blob, ...complete } }));
+        }
+      } catch {
         session = null;
-        notify('No live blink samples reached the video. Wait for a signal and try again.', false);
-        return;
-      }
-      const format = s.chunks[0].type || s.writer.mimeType;
-      const blob = new Blob(s.chunks, { type: format });
-      const url = URL.createObjectURL(blob);
-      // End capture and drop the lease before loading a local blob. Until
-      // review finishes, a second session must not take over this recorder.
-      notify('Camera off. Checking the recording…', false);
-      const decodes = await checkFirstFrame(url).catch(() => false);
-      const complete = decodes && s.check.complete;
-      session = null;
-      const link = document.createElement('a');
-      link.href = url;
-      link.download =
-        (complete ? 'Blinkpress-Paired-' : 'Blinkpress-Partial-') +
-        new Date().toISOString().replace(/[:.]/g, '-') +
-        (format.includes('mp4') ? '.mp4' : '.webm');
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-      const result = complete
-        ? 'Three paired choices and the ending were shown. The first frame decoded.'
-        : !decodes
-          ? 'Partial take. The first frame could not be checked. Try another browser.'
-          : 'Partial take. Record three paired choices and keep the signal steady through the ending.';
-      notify(result + ' Review the file in Downloads. It contains blink data.', false);
-      if (complete) {
-        window.dispatchEvent(new CustomEvent('blinkpress:completed', { detail: { blob, ...complete } }));
+        notify('Could not assemble the WebM file. Close other tabs, then reopen the recorder in Edge or Chrome.', false);
       }
     }
 
-    function start() {
-      if (session) return;
-      if (!read().live) {
-        notify('Start a live SmartSpectra session before recording.', false);
-        return;
+    // Rendering uses an independent, memory-backed comic. The visible browser
+    // canvas can lose its graphics context without blanking the recording.
+    function paint(s, state, elapsed) {
+      const key = state.route.join('.');
+      if (key !== s.key || s.art.ctx.isContextLost?.()) {
+        s.art = surface(1008, 672);
+        window.NightPost.draw(s.art.el, state.route);
+        if (!showsArt(s.art.ctx, 0, 0, 1008, 672)) throw Error('Missing artwork');
+        s.key = key;
       }
-      const sheet = document.createElement('canvas');
-      sheet.width = W;
-      sheet.height = H;
-      let stream;
+      if (s.sheet.ctx.isContextLost?.()) s.sheet = surface(outputWidth, outputHeight);
+      const ctx = s.sheet.ctx;
+      ctx.setTransform(outputWidth / W, 0, 0, outputHeight / H, 0, 0);
+      drawFrame(ctx, s.art.el, state, s.trace, elapsed);
+      if (!showsArt(ctx, 40, 100, 796, 531)) throw Error('Blank frame');
+      return s.sheet.el;
+    }
+    async function frame(s) {
+      const state = read();
+      if (!state.live || s.ending || session !== s) return stop();
+      const now = performance.now();
+      const at = s.mux.count ? Math.max(s.lastTime + 1, Math.round(now - s.started)) : 0;
+      const visible = state.ready && !!s.trace.length;
+      if (!state.ready) s.trace.length = 0;
       try {
-        const ctx = sheet.getContext('2d', { alpha: false });
-        const mimeType = ['video/mp4;codecs=avc1.42E028', 'video/webm;codecs=vp8', 'video/webm'].find(
-          (type) => MediaRecorder.isTypeSupported(type),
-        );
-        if (!mimeType || !ctx) throw new Error('Unsupported recording format');
-        stream = sheet.captureStream(FPS);
-        const writer = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4500000 });
-        const s = { writer, stream, trace: [], chunks: [], started: performance.now(),
-          check: new TakeCheck(window.BlinkSwitch, read()) };
-        const render = () => {
-          const state = read();
-          if (!state.live || s.ending) return stop();
-          if (!state.ready) s.trace.length = 0;
-          drawFrame(ctx, canvas, state, s.trace, performance.now() - s.started);
-          if (state.ready && s.trace.length) s.rendered = true;
-          s.check.frame(performance.now(), state, s.trace.length > 0);
-        };
-        writer.ondataavailable = (event) => {
-          if (event.data.size) s.chunks.push(event.data);
-        };
-        writer.onerror = () => {
-          s.error = true;
-          stop();
-        };
-        writer.onstop = () => finish(s);
-        writer.start(1000);
-        session = s;
-        if (!read().live) return stop();
-        render();
-        s.loop = setInterval(render, 1000 / FPS);
-        s.limit = setTimeout(stop, 120000);
-      } catch {
-        if (session) {
-          session.error = true;
+        let shot;
+        try { shot = paint(s, state, at); }
+        catch {
+          s.key = null;
+          s.sheet = surface(outputWidth, outputHeight);
+          shot = paint(s, state, at);
+        }
+        // Validate the frame's state at capture time. Any encoding error
+        // forces a partial file, including an error on the very last frame.
+        s.check.frame(now, state, visible);
+        const bytes = await picture(shot);
+        s.mux.add(bytes, at);
+        s.lastTime = at;
+        if (visible) s.rendered = true;
+        if (s.mux.bytes > 140 * 1024 * 1024) {
+          s.error = 'Local video memory limit reached. Try a shorter take.';
           return stop();
         }
-        stream?.getTracks().forEach((track) => track.stop());
-        notify('Video capture is unavailable. Try desktop Chrome or Edge.', false);
-        return;
+      } catch {
+        s.error = 'A canvas frame could not be saved. Close other tabs and reopen Blinkpress in Chrome or Edge.';
+        return stop();
       }
-      notify('Recording artwork and live blink data. Stop to save, or wait up to 2 minutes.', true);
+      if (!s.ending) s.loop = setTimeout(() => { s.writing = frame(s); },
+        Math.max(2, 1000 / FPS - (performance.now() - now)));
     }
-
+    function start() {
+      if (session) return;
+      if (!read().live) return notify('Start a live SmartSpectra session before recording.', false);
+      try {
+        const s = session = {
+          sheet: surface(outputWidth, outputHeight), key: null, art: null,
+          mux: new window.BlinkWebM(outputWidth, outputHeight), trace: [], started: performance.now(),
+          check: new TakeCheck(window.BlinkSwitch, read()), lastTime: 0,
+        };
+        // Defer until the triggering sample has reached both switches.
+        s.loop = setTimeout(() => { s.writing = frame(s); }, 0);
+        s.limit = setTimeout(stop, 120000);
+        notify('Recording WebM. Keep this tab visible until the story ends.', true);
+      } catch {
+        if (session) stop();
+        notify('The WebM recorder could not start. Reload Blinkpress and check video support.', false);
+      }
+    }
     function invalidate() {
       if (!session || session.ending) return;
       session.trace.length = 0;
@@ -379,9 +445,8 @@
       session.trace.push(closed);
       if (session.trace.length > HISTORY) session.trace.shift();
     }
-
     return {
-      start, stop, sample, invalidate,
+      start, stop, sample, invalidate, selfTest,
       isRecording: () => Boolean(session && !session.ending),
       isFinalizing: () => Boolean(session?.ending),
     };

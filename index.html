@@ -62,9 +62,10 @@
     <p>Automatic sign-in asks Presage for read-only access to the current SDK key. The app keeps a short-lived return identifier in this tab. With your permission it saves the SDK key in your operating system’s credential store after the first stable signal. Other people using your computer account may be able to use it. Use Forget saved key to remove this local copy. Presage credentials and your account are unchanged.</p>
     <p>Esc, Stop camera or switching tabs ends capture. Recording lasts at most two minutes. A partial take may download. Remove saved videos yourself. Review the file before deciding whether to share it.</p>
   </details>
+  <p id="videoCheck" role="status">Checking video playback…</p>
   <details id="quickFallback">
     <summary>Use a key manually</summary>
-    <p>Use this only if browser sign-in fails. Get your key from the <a href="https://physiology.presagetech.com/auth/login" target="_blank" rel="noreferrer">Presage portal</a> and enter it here. For automatic sign-in leave this empty.</p>
+    <p>Get your key from the <a href="https://physiology.presagetech.com/auth/login" target="_blank" rel="noreferrer">Presage portal</a> and enter it here. For automatic sign-in leave this empty.</p>
     <label>Local API key<input autocomplete="off" type="password" id="quickKey" maxlength="2048"></label>
   </details>
   <label class="check" id="rememberRow" hidden><input id="remember" type="checkbox" autocomplete="off">
@@ -129,6 +130,7 @@
 <script src="timing.js"></script>
 <script src="input.js"></script>
 <script src="art.js"></script>
+<script src="webm.js"></script>
 <script src="recorder.js"></script>
 <script src="app.js"></script>
 </body></html>

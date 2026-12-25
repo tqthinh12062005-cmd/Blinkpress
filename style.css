@@ -784,3 +784,9 @@ kbd {
   #quick p, #quick .check { margin: 9px 0; }
   #quick .accountRow { padding: 9px 0; }
 }
+
+#quick #videoCheck {font-weight:700;color:#155750;margin:8px 0;padding:4px 0}
+#quick #videoCheck[data-error] {color:#a32415}
+
+#scene[hidden] {display:none}
+#panelPreview {display:block;width:100%;height:auto}

@@ -32,6 +32,7 @@
   const quickMode = !offline && new URLSearchParams(location.search).get('quick') === '1';
   const returnKey = 'blinkpress-local-return';
   const quickBox = $('quick');
+  let videoReady = false;
   let connecting = false, currentMode = 'checking', entryVersion = 0;
   const returning = () => currentMode === 'saved' || currentMode === 'configured';
   function quickStatus(text) {
@@ -39,7 +40,7 @@
     $('quickStatus').hidden = !text;
   }
   function updateButtons() {
-    $('quickStart').disabled = connecting || currentMode === 'checking' ||
+    $('quickStart').disabled = !videoReady || connecting || currentMode === 'checking' ||
       (!returning() && !$('quickAgree').checked);
     for (const name of ['remember', 'quickAgree', 'forgetKey', 'quickKey'])
       $(name).disabled = connecting || currentMode === 'checking';
@@ -121,10 +122,7 @@
   };
   $('quickStart').onclick = async () => {
     if (connecting || $('quickStart').disabled || !quickBox.open || live || !quickMode) return;
-    if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) {
-      quickStatus('Open this local address in desktop Chrome or Edge to record.');
-      return;
-    }
+    if (!videoReady) return;
     const version = entryVersion;
     const grant = returning() ? '' : $('quickKey').value.trim();
     $('quickKey').value = '';
@@ -245,6 +243,7 @@
       minMs: sw.minMs,
       windowMs: sw.windowMs,
       prints: votes.length,
+      route: votes.slice(),
       headline: headline(),
       choices: locked ? [] : labels(),
       focus,
@@ -319,12 +318,45 @@
     if ($('announce').checked) say(labels()[focus]);
     paint();
   }
+  // A static comic panel has no need for a live GPU display surface.
+  // Keep a plain image preview for desktop recorders even if the visible
+  // canvas is lost. This image, like the printable PNG, is just artwork.
+  let panelVersion = 0;
+  function showPanel(description) {
+    const version = ++panelVersion;
+    const existing = $('panelPreview');
+    if (existing) existing.remove();
+    art.hidden = false;
+    if (!quickMode) return;
+    try {
+      const page = document.createElement('canvas');
+      page.width = 1152;
+      page.height = 768;
+      draw(page, votes);
+      page.toBlob(blob => {
+        if (!blob || version !== panelVersion) return;
+        const image = new Image();
+        image.id = 'panelPreview';
+        image.alt = description;
+        const url = URL.createObjectURL(blob);
+        image.onerror = () => URL.revokeObjectURL(url);
+        image.onload = () => {
+          URL.revokeObjectURL(url);
+          if (version !== panelVersion) return;
+          art.after(image);
+          art.hidden = true;
+        };
+        image.src = url;
+      }, 'image/png');
+    } catch { /* Keep the original canvas visible. */ }
+  }
   function render() {
     const n = votes.length;
     draw(art, votes);
     const desc = Array.from({ length: n + 1 }, (_, i) => caption(i, votes)).join(' ');
     $('alt').textContent = desc;
     art.setAttribute('aria-label', n === 3 ? desc : caption(n, votes));
+    showPanel(art.getAttribute('aria-label'));
     $('number').textContent =
       n === 3
         ? 'Print ' + votes.map((i) => i + 1).join('') + ' / 27 stories'
@@ -420,7 +452,7 @@
     tapResult(sw.accept(now, true), now);
   }
   function drawTrace() {
-    const c = $('trace').getContext('2d');
+    const c = $('trace').getContext('2d', { willReadFrequently: true });
     c.fillStyle = '#102b35';
     c.fillRect(0, 0, 680, 58);
     c.beginPath();
@@ -859,10 +891,28 @@
   $('previewNote').hidden = !offline;
   $('grant').hidden = !!offline;
 
+  async function checkVideo() {
+    const flag = $('videoCheck');
+    try { videoReady = await recorder.selfTest(); } catch { videoReady = false; }
+    flag.textContent = videoReady ? 'Video check passed · WebM 720p'
+      : 'Video check failed. Camera is off. Close other tabs and reopen this address in desktop Edge or Chrome.';
+    flag.toggleAttribute('data-error', !videoReady);
+    updateButtons();
+    return videoReady;
+  }
+  art.addEventListener('contextrestored', () => draw(art, votes));
   render();
   if (quickMode) {
     $('speed').value = '5000';
-    openQuickEntry();
+    const resumed = new URLSearchParams(location.search).get('result') === 'resume';
+    if (!resumed) openQuickEntry();
+    checkVideo().then(ok => {
+      if (!resumed) return;
+      if (ok) return openQuickEntry();
+      dropReturn();
+      history.replaceState(null, '', '/?quick=1');
+      showQuick('Sign-in paused because the video check failed.');
+    });
   }
   requestAnimationFrame(tick);
 })();

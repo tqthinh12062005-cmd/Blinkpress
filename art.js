@@ -502,7 +502,7 @@
     if (!grain) {
       const tile = document.createElement('canvas');
       tile.width = tile.height = 300;
-      const g = tile.getContext('2d'),
+      const g = tile.getContext('2d', { willReadFrequently: true }),
         d = g.createImageData(300, 300);
       seed = 493;
       for (let i = 0; i < d.data.length; i += 4) {
@@ -523,7 +523,7 @@
     c.fillText(text, x, y, max);
   }
   function draw(canvas, v, forcePanel) {
-    c = canvas.getContext('2d', { alpha: false });
+    c = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
     c.save();
     c.scale(canvas.width / 720, canvas.height / 480);
     c.lineCap = 'round';
