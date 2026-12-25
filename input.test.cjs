@@ -88,3 +88,113 @@ test('a compact range rejects the late edge of a default pair', () => {
   assert.equal(press(sw, 996), 'hold');
   assert.equal(press(sw, 1420), 'choose');
 });
+
+const { TakeCheck } = require('./recorder.js');
+// No camera session, browser, media stream or credentials in these tests.
+function take() {
+  const check = new TakeCheck(BlinkSwitch, { minMs: 200, windowMs: 1050 });
+  const state = {
+    live: true, ready: true, samples: 0, blinks: 0, prints: 0, armed: false, finished: false,
+  };
+  function edge(t, confirm = false, undo = false) {
+    state.samples++;
+    check.sample(t - 25, false, state);
+    state.samples++;
+    state.blinks++;
+    state.armed = !confirm;
+    if (confirm) state.prints += undo ? -1 : 1;
+    state.finished = state.prints === 3;
+    check.sample(t, true, state);
+  }
+  function pair(t, undo = false, paint = true) {
+    edge(t);
+    if (paint) check.frame(t, state, true);
+    edge(t + 400, true, undo);
+  }
+  return { check, state, edge, pair };
+}
+test('a take requires three paired panel changes and a sustained ending with trace', () => {
+  const { check, state, pair } = take();
+  [100, 1500, 2900].forEach((t) => pair(t));
+  check.frame(3400, state, true);
+  check.frame(4399, state, true);
+  assert.equal(check.complete, null);
+  check.frame(4400, state, true);
+  assert.equal(check.complete, null);
+  state.samples++;
+  check.sample(4410, false, state);
+  check.frame(4430, state, true);
+  assert.deepEqual(check.complete, { samples: 13, blinks: 6, prints: 3 });
+});
+test('an interrupted final frame cannot inherit success from a previous good frame', () => {
+  for (const fault of ['pause', 'empty', 'invalidated']) {
+    const { check, state, pair } = take();
+    pair(100);
+    pair(1500);
+    pair(2900);
+    check.frame(3400, state, true);
+    if (fault === 'invalidated') check.invalidate();
+    check.frame(3450, { ...state, ready: fault !== 'pause' }, fault !== 'empty');
+    state.samples++;
+    check.sample(5400, false, state);
+    check.frame(5500, state, true);
+    assert.equal(check.complete, null);
+  }
+});
+test('a matched undo removes one choice and cannot count as a new panel', () => {
+  const { check, state, pair } = take();
+  pair(100);
+  pair(1500, true);
+  pair(2900);
+  assert.equal(check.panels, 1);
+  assert.equal(check.complete, null);
+  pair(4300);
+  pair(5700);
+  check.frame(6200, state, true);
+  state.samples++;
+  check.sample(7150, false, state);
+  check.frame(7500, state, true);
+  assert.equal(check.complete.prints, 3);
+});
+test('panel counts alone, duplicate samples and a held blink across a gap fail the take', () => {
+  for (const fault of ['manual', 'duplicate', 'gap', 'early']) {
+    const { check, state, edge } = take();
+    edge(100);
+    if (fault === 'gap') check.invalidate();
+    if (fault === 'manual') check.sample(110, false, { ...state, prints: 1 });
+    if (fault === 'duplicate') check.sample(100, true, state);
+    edge(fault === 'early' ? 280 : 500, true);
+    assert.equal(check.failed, true);
+    const fake = { ...state, finished: true, prints: 3, samples: 300, blinks: 6 };
+    check.frame(2000, fake, true);
+    check.frame(4000, fake, true);
+    assert.equal(check.complete, null);
+  }
+});
+test('after tracking loss a fresh baseline and three new pairs can finish a take', () => {
+  const { check, state, edge, pair } = take();
+  edge(100);
+  check.invalidate();
+  state.armed = false;
+  pair(300);
+  pair(1700);
+  pair(3100);
+  check.frame(3600, state, true);
+  state.samples++;
+  check.sample(4680, false, state);
+  check.frame(4700, state, true);
+  assert.equal(check.complete.blinks, 7);
+});
+
+test('a burst that skips a panel on the recording canvas cannot finish a take', () => {
+  const { check, state, pair } = take();
+  pair(100);
+  pair(1500, false, false);
+  pair(2900);
+  check.frame(3400, state, true);
+  state.samples++;
+  check.sample(4500, false, state);
+  check.frame(4600, state, true);
+  assert.equal(check.failed, true);
+  assert.equal(check.complete, null);
+});

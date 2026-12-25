@@ -2,6 +2,71 @@
 // studio labels and the SDK event stream. No page, audio or camera track enters it.
 (() => {
   'use strict';
+  // A second switch consumes only samples from this take. Compare its
+  // decisions with the artwork after each sample. Store no history of times.
+  // This checks application behavior. It cannot authenticate a physical camera.
+  class TakeCheck {
+    constructor(Switch, { windowMs, minMs }) {
+      this.input = new Switch(windowMs, minMs);
+      this.last = -Infinity;
+      this.panels = 0;
+      this.shown = -1;
+      this.failed = false;
+      this.endAt = null;
+      this.complete = null;
+    }
+    invalidate() {
+      this.input.reset();
+      this.endAt = null;
+      // If the last pair was never rendered, recovering later cannot show
+      // its effect. A subsequent clean take is needed.
+      if (this.panels === 3 && !this.complete) this.failed = true;
+    }
+    sample(at, closed, state) {
+      if (this.failed || this.complete) return;
+      if (!state.live || !state.ready || !Number.isFinite(at) ||
+          at <= this.last || typeof closed !== 'boolean') {
+        this.failed = true;
+        return;
+      }
+      this.last = at;
+      if (this.panels === 3) return;
+      const action = this.input.accept(at, closed);
+      const delta = state.prints - this.panels;
+      const paired = action === 'choose';
+      const validMove = delta === 1 || (this.panels > 0 && delta === -1);
+      if ((paired ? !validMove : delta !== 0) || state.armed !== (this.input.first !== null)) {
+        this.failed = true;
+        return;
+      }
+      this.panels = state.prints;
+    }
+    frame(now, state, hasTrace) {
+      if (this.complete || this.failed) return;
+      if (state.live && state.ready && hasTrace && state.prints === this.panels) {
+        // A burst must not skip an illustration in the recorded walkthrough.
+        if (this.panels > this.shown + 1) this.failed = true;
+        else this.shown = this.panels;
+      }
+      if (this.failed || this.panels !== 3) return;
+      if (!state.live || !state.ready || !hasTrace || !state.finished ||
+          state.prints !== 3 || state.blinks < 6 || state.samples < 12) {
+        this.failed = true;
+        return;
+      }
+      if (this.endAt === null) {
+        this.endAt = now;
+        this.endSamples = state.samples;
+      }
+      if (now - this.endAt >= 1000 && state.samples > this.endSamples) {
+        this.complete = { samples: state.samples, blinks: state.blinks, prints: 3 };
+      }
+    }
+  }
+  if (typeof module === 'object' && module.exports) {
+    module.exports = { TakeCheck };
+    return;
+  }
   const W = 1600,
     H = 900,
     FPS = 24,
@@ -173,6 +238,25 @@
     );
   }
 
+  function checkFirstFrame(url) {
+    return new Promise((resolve) => {
+      const video = document.createElement('video');
+      function done(ok) {
+        clearTimeout(timeout);
+        video.onloadeddata = video.onerror = null;
+        video.removeAttribute('src');
+        video.load();
+        resolve(ok);
+      }
+      const timeout = setTimeout(() => done(false), 5000);
+      video.muted = true;
+      video.preload = 'auto';
+      video.onloadeddata = () => done(video.videoWidth === W && video.videoHeight === H);
+      video.onerror = () => done(false);
+      video.src = url;
+    });
+  }
+
   window.makeRecorder = ({ canvas, read, notify }) => {
     let session = null;
 
@@ -186,35 +270,46 @@
       s.stream.getTracks().forEach((track) => track.stop());
     }
 
-    function finish(s) {
+    async function finish(s) {
       if (s !== session) return;
       stop();
-      session = null;
       if (s.error || !s.chunks.length) {
+        session = null;
         notify('No video saved. Try a recent desktop Chrome or Edge browser.', false);
         return;
       }
       if (!s.received || !s.rendered) {
+        session = null;
         notify('No live blink samples reached the video. Wait for a signal and try again.', false);
         return;
       }
       const format = s.chunks[0].type || s.writer.mimeType;
       const blob = new Blob(s.chunks, { type: format });
       const url = URL.createObjectURL(blob);
+      // End capture and drop the lease before loading a local blob. Until
+      // review finishes, a second session must not take over this recorder.
+      notify('Camera off. Checking the recording…', false);
+      const decodes = await checkFirstFrame(url).catch(() => false);
+      const complete = decodes && s.check.complete;
+      session = null;
       const link = document.createElement('a');
       link.href = url;
       link.download =
-        'Blinkpress-' +
+        (complete ? 'Blinkpress-Paired-' : 'Blinkpress-Partial-') +
         new Date().toISOString().replace(/[:.]/g, '-') +
         (format.includes('mp4') ? '.mp4' : '.webm');
       document.body.appendChild(link);
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      notify('Check Downloads and review your video before sharing. It contains blink data.', false);
-      // Optional local review UI. This event initiates no network transfer.
-      if (s.complete) {
-        window.dispatchEvent(new CustomEvent('blinkpress:completed', { detail: {blob, ...s.complete} }));
+      const result = complete
+        ? 'Three paired choices and the ending were shown. The first frame decoded.'
+        : !decodes
+          ? 'Partial take. The first frame could not be checked. Try another browser.'
+          : 'Partial take. Record three paired choices and keep the signal steady through the ending.';
+      notify(result + ' Review the file in Downloads. It contains blink data.', false);
+      if (complete) {
+        window.dispatchEvent(new CustomEvent('blinkpress:completed', { detail: { blob, ...complete } }));
       }
     }
 
@@ -236,16 +331,15 @@
         if (!mimeType || !ctx) throw new Error('Unsupported recording format');
         stream = sheet.captureStream(FPS);
         const writer = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4500000 });
-        const s = { writer, stream, trace: [], chunks: [], started: performance.now() };
+        const s = { writer, stream, trace: [], chunks: [], started: performance.now(),
+          check: new TakeCheck(window.BlinkSwitch, read()) };
         const render = () => {
           const state = read();
           if (!state.live || s.ending) return stop();
           if (!state.ready) s.trace.length = 0;
           drawFrame(ctx, canvas, state, s.trace, performance.now() - s.started);
           if (state.ready && s.trace.length) s.rendered = true;
-          if (s.rendered && state.finished && state.prints === 3 && state.blinks >= 6) {
-            s.complete = {samples: state.samples, blinks: state.blinks, prints: state.prints};
-          }
+          s.check.frame(performance.now(), state, s.trace.length > 0);
         };
         writer.ondataavailable = (event) => {
           if (event.data.size) s.chunks.push(event.data);
@@ -273,13 +367,23 @@
       notify('Recording artwork and live blink data. Stop to save, or wait up to 2 minutes.', true);
     }
 
-    function sample(closed) {
+    function invalidate() {
+      if (!session || session.ending) return;
+      session.trace.length = 0;
+      session.check.invalidate();
+    }
+    function sample(at, closed) {
       if (!session || session.ending || typeof closed !== 'boolean' || !read().live) return;
+      session.check.sample(at, closed, read());
       session.received = true;
       session.trace.push(closed);
       if (session.trace.length > HISTORY) session.trace.shift();
     }
 
-    return { start, stop, sample, isRecording: () => Boolean(session && !session.ending) };
+    return {
+      start, stop, sample, invalidate,
+      isRecording: () => Boolean(session && !session.ending),
+      isFinalizing: () => Boolean(session?.ending),
+    };
   };
 })();

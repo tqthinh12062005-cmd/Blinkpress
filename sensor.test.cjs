@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const binding = require('@smartspectra/node-sdk');
 const { Metrics } = require('@smartspectra/node-sdk/messages');
 const { createSensor } = require('./sensor.cjs');
+const { BlinkSwitch } = require('./input.js');
 const { ValidationCode: V, ProcessingStatus: P, SmartSpectraErrorCode: E } = binding;
 
 // The SDK's real codec and constants, with no SDK session, camera or API calls.
@@ -94,10 +95,29 @@ test('requests only blinking, never starts twice, and drains before destroy', as
   assert.deepEqual(f.calls.slice(3), ['stop', 'destroy']);
 });
 
-test('decodes, orders and deduplicates stable samples including default false before validation', async () => {
+test('requires an explicit kOk and rejects delayed or repeated pre-validation samples', async () => {
   const f = fixture();
   await f.start();
   const t = 1800000000000000;
+  const seen = { stable: true, detected: true, timestamp: t };
+  f.listeners.processingStatus(P.kRunning);
+  f.send([seen], t);
+  assert.deepEqual(f.events, []);
+  f.listeners.validationStatus(V.kOk, t + 100000, '');
+  f.send([
+    seen,
+    { stable: true, detected: true, timestamp: t + 99999 },
+    { stable: true, timestamp: t + 100000 },
+  ], t + 110000);
+  assert.deepEqual(f.samples(), [{ type: 'sample', at: t / 1000 + 100, closed: false }]);
+  await f.stop();
+});
+
+test('decodes, orders and deduplicates stable samples including default false after validation', async () => {
+  const f = fixture();
+  await f.start();
+  const t = 1800000000000000;
+  f.listeners.validationStatus(V.kOk, t, '');
   const batch = [
     { stable: true, detected: true, timestamp: t + 33333 },
     { stable: true, timestamp: t },
@@ -121,6 +141,7 @@ test('decodes, orders and deduplicates stable samples including default false be
 test('falls back to a fresh packet timestamp only once, never to invented timing', async () => {
   const f = fixture();
   await f.start();
+  f.listeners.validationStatus(V.kOk, 0, '');
   const unknown = [{ stable: true }, { stable: true, detected: true }];
   f.send(unknown);
   f.send(unknown, 0);
@@ -132,6 +153,60 @@ test('falls back to a fresh packet timestamp only once, never to invented timing
   assert.deepEqual(f.samples(), [
     { type: 'sample', at: 210, closed: true },
     { type: 'sample', at: 220, closed: false },
+  ]);
+  await f.stop();
+});
+
+test('unseen samples captured during invalid framing cannot choose a panel after recovery', async () => {
+  const f = fixture();
+  await f.start();
+  const t = 1800000000000000;
+  const validate = f.listeners.validationStatus;
+  validate(V.kOk, t - 100000, '');
+  validate(V.kMultipleFacesFound, t, 'Only one face');
+  validate(V.kOk, t + 1100000, '');
+  const stale = [false, true, false, true].map((detected, i) => ({
+    timestamp: t + 50000 + i * 200000, stable: true, detected,
+  }));
+  f.send(stale, t + 1200000);
+  assert.deepEqual(f.samples(), []);
+  // Newer validation must not move the floor and starve delayed valid samples.
+  validate(V.kOk, t + 1500000, '');
+  f.send([...stale, { stable: true, timestamp: t + 1300000 }], t + 1600000);
+  assert.deepEqual(f.samples(), [{ type: 'sample', at: t / 1000 + 1300, closed: false }]);
+  await f.stop();
+});
+
+test('a kOk without a clock still permits fresh samples without reusing prior samples', async () => {
+  const f = fixture();
+  await f.start();
+  f.listeners.validationStatus(V.kNoFaceFound, 0, '');
+  f.send([{ stable: true, timestamp: 1000 }]);
+  f.listeners.validationStatus(V.kOk, 0, '');
+  f.send([{ stable: true, timestamp: 1000 }, { stable: true, timestamp: 2000 }]);
+  assert.deepEqual(f.samples(), [{ type: 'sample', at: 2, closed: false }]);
+  await f.stop();
+});
+
+test('synthetic SDK packets drive exactly three blink pairs through the production switch', async () => {
+  const f = fixture();
+  await f.start();
+  const t = 1800000000000000;
+  f.listeners.processingStatus(P.kRunning);
+  f.listeners.validationStatus(V.kOk, t, '');
+  for (let i = 0; i < 3; i++) {
+    const base = t + i * 1800000;
+    const batch = [false, true, false, true, false].map((detected, n) => ({
+      stable: true, detected, timestamp: base + n * 200000,
+    }));
+    f.send(batch.slice(0, 3), base + 450000);
+    f.send(batch.slice(2).reverse(), base + 850000);
+  }
+  const sw = new BlinkSwitch();
+  const actions = f.samples().map(({ at, closed }) => sw.accept(at, closed));
+  assert.equal(actions.length, 15);
+  assert.deepEqual(actions.filter((a) => a !== 'none'), [
+    'hold', 'choose', 'hold', 'choose', 'hold', 'choose',
   ]);
   await f.stop();
 });

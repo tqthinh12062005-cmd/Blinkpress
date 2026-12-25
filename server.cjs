@@ -24,7 +24,7 @@ function createServer(openWorker = launchWorker) {
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data: blob:; object-src 'none'",
+      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'",
     );
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     function end(code, msg) {

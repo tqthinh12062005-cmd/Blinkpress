@@ -20,7 +20,20 @@ try {
     process.arch,
     '· native library loaded · blink protobuf round trip passed.',
   );
-  console.log('No device, authentication or live signal tested. Start the studio with npm start.');
+  // Enumeration uses no session and exposes no device names or IDs in the output.
+  const strict = process.argv.includes('--require-camera');
+  let count;
+  try {
+    count = SmartSpectraSDK.availableCameras().length;
+    console.log('Cameras listed by the native SDK:', count);
+  } catch {
+    console.warn('Could not enumerate cameras. Check OS support and access.');
+  }
+  if (!count) {
+    console.warn('Live input unavailable in this check. Connect a camera and check permissions.');
+    if (strict) process.exitCode = 2;
+  }
+  console.log('No camera opened. Authentication, capture and live blink detection remain untested.');
 } catch (e) {
   console.error('Preflight failed. Check Node, OS and npm ci. ' + e.message);
   process.exitCode = 1;

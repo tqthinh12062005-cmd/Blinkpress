@@ -6,11 +6,12 @@
 function createSensor({ apiKey, emit }, loadSDK = () => require('@smartspectra/node-sdk')) {
   let sdk, teardown;
   let active = false;
-  let valid = true; // A stable detection can arrive before the first validation callback.
+  let valid = false; // A stable detection alone cannot validate the camera view.
   let unstable = false;
   let previousStatus;
   let lastSampleUs = 0;
   let lastValidationUs = 0;
+  let validSinceUs = 0;
 
   function status(ok, message) {
     if (!active || (previousStatus?.ok === ok && previousStatus.message === message)) return;
@@ -60,7 +61,8 @@ function createSensor({ apiKey, emit }, loadSDK = () => require('@smartspectra/n
     for (const { blink, us } of batch) {
       if (!active || !Number.isSafeInteger(us) || us <= lastSampleUs) continue;
       lastSampleUs = us; // Reject replays, even across a validation failure.
-      if (!valid) continue;
+      // A delayed batch may contain unseen samples captured before recovery.
+      if (!valid || us < validSinceUs) continue;
       unstable = !blink.stable;
       if (unstable) {
         status(false, 'Tracking is uncertain. Face the camera in steady light.');
@@ -129,9 +131,17 @@ function createSensor({ apiKey, emit }, loadSDK = () => require('@smartspectra/n
         }
       });
       sdk.on('validationStatus', (code, us, hint) => {
-        if (!active || terminal || (us > 0 && us < lastValidationUs)) return;
-        if (Number.isSafeInteger(us) && us > 0) lastValidationUs = us;
-        valid = code === ValidationCode.kOk;
+        if (!active || terminal) return;
+        if (Number.isSafeInteger(us) && us > 0) {
+          if (us < lastValidationUs) return;
+          lastValidationUs = us;
+        }
+        const ok = code === ValidationCode.kOk;
+        // Only the transition into kOk establishes a lower bound. Repeated
+        // kOk callbacks can run ahead of metrics from the same valid period.
+        // A zero or absent callback timestamp gives no new timing information.
+        if (ok && !valid) validSinceUs = lastValidationUs;
+        valid = ok;
         if (!valid) {
           const suggestion =
             typeof hint === 'string' && !hint.includes(apiKey.trim()) ? hint.trim().slice(0, 180) : '';

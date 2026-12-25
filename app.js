@@ -71,6 +71,8 @@
       ready,
       samples,
       blinks,
+      minMs: sw.minMs,
+      windowMs: sw.windowMs,
       prints: votes.length,
       headline: headline(),
       choices: locked ? [] : labels(),
@@ -99,6 +101,7 @@
       held = armedAt !== null;
     document.body.classList.toggle('live', !!live);
     $('camera').classList.toggle('active', !!live);
+    $('camera').disabled = !live && recorder.isFinalizing();
     $('camText').textContent = live ? 'Stop camera' : offline ? 'Live setup' : 'Use camera';
     $('undo').disabled = !votes.length || rec;
     $('pause').disabled = rec;
@@ -257,6 +260,7 @@
     c.stroke();
   }
   function invalidate(t) {
+    recorder.invalidate();
     ready = false;
     signalMessage = t;
     resetInput();
@@ -281,6 +285,8 @@
       return;
     }
     if (msg.type !== 'sample' || !Number.isFinite(msg.at) || typeof msg.closed !== 'boolean') return;
+    // A throttled paint loop must not bridge a gap between two callbacks.
+    if (ready && now - lastWall > 1500) invalidate('Signal paused.');
     lastWall = now;
     if (!ready) {
       ready = true;
@@ -303,7 +309,7 @@
       tapResult(r, now);
     }
     $('count').textContent = samples + ' samples · ' + blinks + ' blinks';
-    recorder.sample(msg.closed);
+    recorder.sample(msg.at, msg.closed);
   }
   const post = (path, body, extra = {}) =>
     fetch(path, {
@@ -335,7 +341,7 @@
     render();
   }
   async function begin(key) {
-    if (live || offline || document.hidden || !key) return;
+    if (live || offline || recorder.isFinalizing() || document.hidden || !key) return;
     const id = (live = { abort: new AbortController() });
     signalMessage = 'Starting SmartSpectra. Allow camera access if asked.';
     note('');
@@ -602,7 +608,11 @@
       invalidate('Signal paused. Look toward the camera in steady light.');
     if (active()) {
       const held = armedAt !== null;
-      const degree = (now - (held ? armedAt : scanAt)) / (held ? sw.windowMs : speed());
+      // BlinkSwitch expires live holds on source time. A delayed packet can
+      // still contain an in-window second blink. The watchdog handles stalls.
+      const degree = held && live
+        ? Math.min(1, (sw.last - sw.first) / sw.windowMs)
+        : (now - (held ? armedAt : scanAt)) / (held ? sw.windowMs : speed());
       if (degree > 1) {
         if (held) {
           dropHold();
