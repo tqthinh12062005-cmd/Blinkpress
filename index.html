@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f7f3e9">
-<title>Blinkpress · Living Comics · The Night Post</title>
+<title>Blinkpress · Living Comics · Adaptive</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,7 +15,7 @@
 </div>
 <div id="coach" hidden>
   <div class="wrap coachRow">
-    <div id="coachMeter"><b id="coachStatus"></b><span id="coachSteps" aria-hidden="true"><i></i><i></i><i></i></span></div>
+    <div id="coachMeter"><b id="coachStatus"></b><span id="coachSteps" aria-hidden="true"><i></i><i></i><i></i></span><span id="takeClock" role="timer" hidden></span></div>
     <div id="coachPrompt" role="status" aria-live="polite" aria-atomic="true"><strong id="coachLine"></strong><span id="coachNote"></span></div>
     <div id="pairCue" hidden aria-hidden="true">
       <span id="pairTitle"></span><div class="twoDots"><b>1</b><b>2</b></div>
@@ -42,6 +42,19 @@
    <div class="under"><span id="edition">Panel 1 of 4</span><div id="steps" aria-hidden="true"></div><button id="undo" disabled>↶ &nbsp;Undo</button></div>
    <div id="alt" class="sr" aria-live="polite"></div>
   </section>
+  <section id="preflight" aria-label="Signal check" hidden>
+    <div class="meta"><strong>BEFORE RECORDING</strong><span id="checkTime">90 s left</span></div>
+    <h2 id="checkHeading">Checking signals…</h2>
+    <p id="capacityNote" role="status" hidden>Device check inconclusive. Checking live inputs now.</p>
+    <ul>
+      <li><span>Blink input</span><strong id="check-blink"></strong></li>
+      <li><span>Chest motion</span><strong id="check-breath"></strong></li>
+      <li><span>Breathing rate</span><strong id="check-rate"></strong></li>
+      <li><span>Pulse rate</span><strong id="check-pulse"></strong></li>
+    </ul>
+    <p id="checkTip" role="status"></p>
+    <p id="checkBreaks"></p>
+   </section>
   <section class="right" aria-label="Story choices">
    <div class="meta"><strong id="number">Choice 01 / 03</strong><button id="pause" aria-pressed="false">Pause scan</button></div>
    <h2 id="question"></h2>
@@ -59,11 +72,13 @@
 </main>
 <dialog id="quick" aria-labelledby="quickTitle">
   <button class="x" aria-label="Close">×</button>
-  <div class="eyebrow">Blinkpress &nbsp; / &nbsp; Living Comics</div>
+  <div class="eyebrow">Living Comics &nbsp; / &nbsp; Adaptive</div>
   <h2 id="quickTitle">Three pairs, one comic.</h2>
+  <p id="quickStatus" role="status" hidden></p>
+  <div id="supportCode" hidden><code id="codeValue"></code><button type="button" id="copyCode">Copy code only</button></div>
   <div class="quickSteps">
     <div><b id="firstStep">01 &nbsp; Connect</b><span id="firstHint">Sign in on Presage. Blinkpress retrieves the key for you.</span></div>
-    <div><b>02 &nbsp; Blink</b><span>Wait for REC. Blink twice to choose. Rest between pairs.</span></div>
+    <div><b>02 &nbsp; Blink</b><span>Wait for REC. Blink twice to choose or wait to skip.</span></div>
     <div><b>03 &nbsp; Review</b><span>Stay in view for four seconds after 3/3. Your video saves locally.</span></div>
   </div>
   <div class="accountRow" id="accountRow">
@@ -72,6 +87,11 @@
     <button id="forgetKey" hidden>Forget saved key</button>
   </div>
   <p id="signupHelp" hidden>Enter your details on Presage and activate the account by email. Return here to connect. Blinkpress never needs your password.</p>
+  <div class="quickPace">
+    <label for="quickSpeed">Time per option</label>
+    <select id="quickSpeed" autocomplete="off" aria-describedby="scanTip"></select>
+    <p id="scanTip">Recording lasts up to <b>2 minutes</b>. Each pass shows all three story options before the controls.</p>
+  </div>
   <p class="routeHint">First highlights &nbsp; <b>Balloon → A flower → The whale</b></p>
   <p>Video includes blink timing and counts. No face, audio or automatic sharing. <b>Esc</b> stops capture.</p>
   <p>Camera images stay on this device. <a target="_blank" rel="noopener noreferrer" href="https://presagetech.com/legal/privacy-policy#b">Presage</a> automatically receives and stores derived readings for AI Insights with Anthropic, even with diagnostic telemetry off. Blinkpress uses no Insights.</p>
@@ -79,7 +99,7 @@
     <summary>Account, recording &amp; privacy</summary>
     <p>Use a physical camera, alone in frame. Presage processes account, usage and device metadata in the US. Diagnostic telemetry is off. Usage may consume credits. We have not independently measured what the service receives for each session.</p>
     <p>Presage may retain Insights for the account lifetime plus up to 60 days, usage logs up to 365 days, backups up to 90 days and audit records up to seven years. De-identified data may persist indefinitely. Exceptions apply. Contact support@presagetech.com for deletion requests.</p>
-    <p>Automatic sign-in asks Presage for read-only access to the current SDK key. The app keeps a short-lived return identifier and your signal selection in this tab during sign-in. With your permission it saves the SDK key in your operating system’s credential store after the first stable signal. Other people using your computer account may be able to use it. Use Forget saved key to remove this local copy. Presage credentials and your account are unchanged.</p>
+    <p>Automatic sign-in asks Presage for read-only access to the current SDK key. The app keeps a short-lived return identifier, signal selection and scan speed in this tab during sign-in. It clears these temporary entries on return. With your permission it saves the SDK key in your operating system’s credential store after the first stable signal. Other people using your computer account may be able to use it. Use Forget saved key to remove this local copy. Presage credentials and your account are unchanged.</p>
     <p>Esc, Stop camera or switching tabs ends capture. Paired checks cover blink choices and the ending only. Recording lasts at most two minutes. A partial take may download. Remove saved videos yourself. Review the file before deciding whether to share it.</p>
   </details>
   <p id="videoCheck" role="status">Checking video playback…</p>
@@ -91,11 +111,19 @@
   <label class="check" id="rememberRow" hidden><input id="remember" type="checkbox" autocomplete="off">
     <span><b>Remember this device</b> &nbsp; Save my key in this computer’s OS credential store. Private devices only.</span></label>
   <label class="check livingConsent"><input type="checkbox" id="quickLiving" autocomplete="off">
-    <span><b>Living Comics · optional.</b> I agree to animate this session with chest motion, breathing rate and pulse rate. Show your face and chest. Blink choices work while rates load. Video may reveal rhythms through motion. Numeric rates stay out of the video.</span></label>
+    <span><b>Living Comics · optional.</b> I agree to check blink, chest motion, breathing rate and pulse, then try one measurement even if capacity is uncertain. This may use credits. Video can reveal rhythms.</span></label>
+  <div id="minimumRow" hidden>
+    <label for="quickMinimum">Minimum inputs</label>
+    <select id="quickMinimum" autocomplete="off" aria-describedby="profileHelp" disabled>
+      <option value="4">4 · All four required</option>
+      <option value="3" selected>3 · Blink + breathing rate + pulse</option>
+      <option value="2">2 · Blink + pulse</option>
+    </select>
+    <p id="profileHelp">Check four first. If limited, try three without chest motion.</p>
+  </div>
   <label class="check" id="agreeRow"><input id="quickAgree" type="checkbox" autocomplete="off">
     <span>I’m 18 or older. I agree to key access, camera processing and a local recording of my blink data.</span></label>
   <p id="returnConsent" hidden>By enabling the camera, I confirm I’m 18 or older and agree to use the saved key, process camera input and record my blink data locally.</p>
-  <p id="quickStatus" role="status" hidden></p>
   <div class="quickActions"><button class="primary" disabled id="quickStart">Connect &amp; record</button><button class="done">Practice without camera</button></div>
 </dialog>
 <template id="pageCard">
@@ -114,7 +142,7 @@
     <div class="copyStatus" role="status"></div>
     <input class="manualCopy" type="text" aria-label="Story link to copy" readonly hidden>
     <details class="passQR" hidden>
-      <summary>Scan to play on a phone</summary>
+      <summary>Show QR code for a phone</summary>
       <div class="qrLayout">
         <canvas width="250" height="250" role="img"></canvas>
         <div>
@@ -130,7 +158,7 @@
   <button class="x" aria-label="Close">×</button>
   <div class="eyebrow">The Night Post &nbsp; / &nbsp; Camera off</div>
   <h2 id="passTitle">Pass the page</h2>
-  <p>Invite someone to finish Pip’s delivery in a browser. They can play without a camera or account.</p>
+  <p>Send the comic or invite someone to finish it. They can play in a browser without a camera or account.</p>
   <div id="passContent"></div>
   <button class="done">Back to my comic</button>
 </dialog>
@@ -141,8 +169,8 @@
   <p id="routeTaken"></p>
   <video id="takeVideo" muted playsinline controls preload="metadata" aria-label="Review recording"></video>
   <p id="takeDetails"></p>
-  <div id="takePass"></div>
   <p id="shareNote">Review before sharing. The video includes your blink trace. The PNG contains only the comic.</p>
+  <div id="takePass"></div>
   <div class="quickActions">
     <button id="savePrint">Save comic PNG</button>
     <a id="takeSave" download>Save another copy</a>
@@ -152,15 +180,15 @@
   </div>
 </dialog>
 <dialog id="instructions" aria-labelledby="ht"><button class="x" aria-label="Close">×</button><h2 id="ht">Six blinks, one comic.</h2>
-<p>Help Pip deliver the last spark of daylight. The marker moves through the choices and loops back. There’s no score or deadline.</p>
+<p>Help Pip deliver the last spark of daylight. The marker moves through the choices and loops back. Practice has no time limit. Recordings last up to two minutes, including any signal pauses. A live camera session lasts at most five to seven minutes depending on the input checks.</p>
 <ol><li><b>Watch for your choice.</b> Blink once to hold it in place.</li><li><b>Blink again</b> within the confirmation window to print that panel. Let the window expire to cancel. Natural blinks can also trigger a hold.</li><li><b>Change your mind?</b> Pick Undo on the next pass. After three choices, save your comic as a PNG.</li></ol>
 <p>In camera-free practice, press <kbd>Space</kbd> twice to rehearse a pair. Press <kbd>Enter</kbd> on the page to select in one step with a switch. Or click any option. Arrow keys step through choices. Buttons keep normal keyboard controls when focused. Press <kbd>Esc</kbd> to end live input, or close an open dialog.</p>
-<p><b>Living Comics.</b> Opt in before capture to animate the artwork. Chest motion lifts the balloon and opens petals. Breathing rate moves clouds and birds. Pulse rate sets the tempo of the glow. It does not track individual heartbeats. Breathe naturally. You can start choosing while estimates are pending. A channel marked Waiting or Paused contributes no motion.</p>
-<p><b>Pause art</b> turns off the animation on screen and in any recording. Measurement continues until you stop the camera. The rate numbers appear only in the local interface.</p>
+<p><b>Living Comics.</b> Opt in before capture to animate the artwork. Chest motion lifts the balloon and opens petals. Breathing rate moves clouds and birds. Pulse rate sets the tempo of the glow. It does not track individual heartbeats. Breathe naturally. Guided recording requests a lighter camera feed. It checks all four inputs first. A limited result can lead to a new check without chest motion, then without breathing rate only if you chose two as the minimum. Each check allows up to 60 seconds. A blocked result stops the session. A plain inconclusive result can lead to one live measurement. During the following 90 seconds, every selected input must be ready together for two seconds. The picture stays still until REC. An input marked Off is excluded from this take. If a channel drops after REC, the others still work. A channel marked Waiting or Paused contributes no motion.</p>
+<p><b>Pause art</b> turns off the animation on screen and in any recording. Measurement continues until you stop the camera. Guided recording shows availability. Only manual mode displays numeric rates locally.</p>
 <p><b>Pass the page.</b> In practice or live play without recording, choose this after a panel to stop the camera and preview a link. A friend can continue online. With a complete comic, pass the ending or copy the whole story. During recording these options wait until review.</p>
 <p>Settings lets you slow the scan or adjust the time for a second blink. Use whichever input feels comfortable. You can finish a story with the camera off.</p><button class="primary done">Got it</button></dialog>
 <dialog id="settings" aria-labelledby="st"><button class="x" aria-label="Close">×</button><h2 id="st">Your pace</h2>
-<label>Time per choice<select id="speed"><option value="2000">2 seconds</option><option value="3200" selected>3.2 seconds</option><option value="5000">5 seconds</option><option value="8000">8 seconds</option></select></label>
+<label>Time per choice<select id="speed" autocomplete="off"><option value="2000">2 seconds</option><option value="3200" selected>3.2 seconds</option><option value="5000">5 seconds</option><option value="8000">8 seconds</option></select></label>
 <div class="range-pair">
   <label>Earliest second blink<select id="minimum"></select></label>
   <label>Latest second blink<select id="window"></select></label>
@@ -176,7 +204,7 @@
 <button id="paceDefault">Restore 170–1050 ms</button>
 <label class="check"><input type="checkbox" id="reduce">Hide moving progress bars and start with art paused</label>
 <label class="check"><input type="checkbox" id="announce">Announce scanning choices to a screen reader</label>
-<p>Settings last until you reload. Pair timing applies to blinks and practice taps. A narrower range can filter accidental pairs but may miss intended ones. If two blinks are uncomfortable, select with Enter, a switch mapped to Enter or a click.</p>
+<p>Settings last until you reload. Only the scan speed carries over through Presage sign-in. Pair timing applies to blinks and practice taps. A narrower range can filter accidental pairs but may miss intended ones. If two blinks are uncomfortable, select with Enter, a switch mapped to Enter or a click.</p>
 <button class="primary done">Back to story</button></dialog>
 <dialog id="consent" aria-labelledby="ct"><button class="x" aria-label="Close">×</button>
 <div class="eyebrow">SmartSpectra · Adults only</div><h2 id="ct">Before the camera starts</h2>
@@ -186,7 +214,7 @@
 <p><b>Presage in the US.</b> Diagnostic telemetry is off. Authentication, model delivery and usage logging still involve credentials, device identifiers, IP and session metadata. Presage automatically receives and stores derived readings for AI Insights with Anthropic, excluding face data. Turning off diagnostic telemetry does not disable Insights. This app sends no prompts and uses no Insights output.</p>
 <details><summary>Retention, deletion and service terms</summary>
 <p>Presage may keep Insights for the account lifetime plus up to 60 days, usage/logs up to 365 days, backups up to 90 days, audit records up to seven years and de-identified data indefinitely. Exceptions apply. Contact support@presagetech.com for deletion. See <a target="_blank" rel="noopener noreferrer" href="https://presagetech.com/legal/privacy-policy#b">SDK privacy policy</a> and <a target="_blank" rel="noopener noreferrer" href="https://presagetech.com/docs/smartspectra-sdk/telemetry-and-privacy">telemetry</a>. Live input may use account credits.</p></details>
-<p>To withdraw, click <b>Stop camera</b>, choose it with a blink pair or press Esc outside dialogs. Changing tabs ends capture. No change to data already processed. The camera session times out after five minutes.</p>
+<p>To withdraw, click <b>Stop camera</b>, choose it with a blink pair or press Esc outside dialogs. Changing tabs ends capture. No change to data already processed. The session limit is five minutes plus one minute for each permitted fallback check, up to seven minutes.</p>
 <div id="previewNote" hidden><p><strong>Offline edition.</strong> For live play, run the Blinkpress project with <code>npm start</code> and open its local address.</p></div>
 <form id="grant" autocomplete="off"><label>Presage API key<input required type="password" id="key" autocomplete="off" maxlength="2048" placeholder="For this session only"></label>
 <label class="check livingConsent"><input type="checkbox" id="manualLiving" autocomplete="off">

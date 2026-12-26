@@ -2,6 +2,9 @@
 // studio labels and the SDK event stream. No page, audio or camera track enters it.
 (() => {
   'use strict';
+  // Local evidence thresholds. SDK time and performance.now() can have
+  // different origins. Compare elapsed intervals only within each clock.
+  const ENDING_MS = 1000, ENDING_GAP_MS = 500, ENDING_UPDATES = 4;
   // A second switch consumes only samples from this take. Compare its
   // decisions with the artwork after each sample. Store no history of times.
   // This checks application behavior. It cannot authenticate a physical camera.
@@ -9,6 +12,7 @@
     constructor(Switch, { windowMs, minMs }) {
       this.input = new Switch(windowMs, minMs);
       this.last = -Infinity;
+      this.received = -Infinity;
       this.panels = 0;
       this.shown = -1;
       this.failed = false;
@@ -27,14 +31,23 @@
       // Recovering the trace cannot retroactively verify the first second.
       if (this.panels === 3) this.fail('The signal paused during the one-second ending check. Stay in view until the camera stops.');
     }
-    sample(at, closed, state) {
+    sample(at, closed, state, received = performance.now()) {
       if (this.failed || this.complete) return;
       if (!state.live || !state.ready || !Number.isFinite(at) ||
+          !Number.isFinite(received) || received < this.received ||
           at <= this.last || typeof closed !== 'boolean') {
         this.fail('The sample stream could not be checked. Try a fresh recording.');
         return;
       }
+      if (this.panels === 3) {
+        // Cover the gap between the last choice and the first painted
+        // ending too. A late batch cannot repair a pause on either clock.
+        if (at - this.last > ENDING_GAP_MS || received - this.received > ENDING_GAP_MS)
+          return this.invalidate();
+        if (this.endAt !== null) this.endUpdates++;
+      }
       this.last = at;
+      this.received = received;
       if (this.panels === 3) return;
       const action = this.input.accept(at, closed);
       const delta = state.prints - this.panels;
@@ -54,7 +67,8 @@
         else this.shown = this.panels;
       }
       if (this.failed || this.panels !== 3) return;
-      if (!state.live || !state.ready || !hasTrace) {
+      if (!state.live || !state.ready || !hasTrace || !Number.isFinite(now) ||
+          now < this.received || now - this.received > ENDING_GAP_MS) {
         this.invalidate();
         return;
       }
@@ -64,9 +78,19 @@
       }
       if (this.endAt === null) {
         this.endAt = now;
+        this.endSource = this.last;
         this.endSamples = state.samples;
+        this.endUpdates = 0;
       }
-      if (now - this.endAt >= 1000 && state.samples > this.endSamples) {
+      // Check the actual stream, independently of the displayed counter.
+      // A frozen trace or a burst already buffered at the first frame is
+      // insufficient, even if the renderer continues to draw the page.
+      if (state.samples !== this.endSamples + this.endUpdates) {
+        this.fail('The ending sample count changed unexpectedly. Try a fresh recording.');
+        return;
+      }
+      if (now - this.endAt >= ENDING_MS && this.received - this.endAt >= ENDING_MS &&
+          this.last - this.endSource >= ENDING_MS && this.endUpdates >= ENDING_UPDATES) {
         this.complete = { samples: state.samples, blinks: state.blinks, prints: 3 };
       }
     }
@@ -84,8 +108,79 @@
         : check.failureReason || 'The ending check did not finish. Stay in view until the automatic download.');
     return { status: 'Partial', reason };
   }
+  // Measure what reached the WebM, separately from the blink-pair check.
+  // A single frame cannot establish duration. Never extend the last frame
+  // to the movie end or bridge a stall longer than half a second.
+  const motionInputs = [
+    ['breath', 'chest motion', 'Chest', 4], ['drift', 'breathing rate', 'Breathing rate', 3],
+    ['glow', 'pulse rate', 'Pulse', 2],
+  ];
+  const inputCount = n => n === 2 || n === 3 ? n : 4;
+  // Freeze the selected mode for the take. Only pass active illustration
+  // coordinates to the renderer, even if an SDK packet includes extra fields.
+  function activePose(state, inputs) {
+    if (!state.live || !state.living || !state.ready || state.still ||
+        (state.inputs != null && state.inputs !== inputs)) return null;
+    let pose = null;
+    for (const [key, , , minimum] of motionInputs) {
+      if (inputs >= minimum && Number.isFinite(state.pose?.[key])) {
+        pose ??= {};
+        pose[key] = state.pose[key];
+      }
+    }
+    return pose;
+  }
+  function channelLabels(state, ready) {
+    return motionInputs.map(([key, , title, minimum]) => {
+      const off = inputCount(state.inputs) < minimum;
+      const active = !off && ready && !state.still && Number.isFinite(state.pose?.[key]);
+      const status = off ? 'Off' : state.still ? 'Art paused' : active ? 'Live' : 'Waiting';
+      return { text: title + ' · ' + status, active };
+    });
+  }
+  class MotionOverlap {
+    constructor(inputs = 4) {
+      this.inputs = inputCount(inputs);
+      this.shown = new Set();
+      this.epoch = 0;
+      this.last = null;
+      this.longest = null;
+    }
+    interrupt() { this.epoch++; }
+    capture(state, visible) {
+      const pose = visible && activePose(state, this.inputs);
+      const used = pose ? motionInputs.filter(([key]) => Number.isFinite(pose[key])) : [];
+      // An interruption during async encoding belongs *after* this frame.
+      return { epoch: this.epoch, used };
+    }
+    added(at, { epoch, used }) {
+      for (const [, name] of used) this.shown.add(name);
+      if (used.length !== this.inputs - 1) {
+        this.last = null;
+        return;
+      }
+      if (this.last === null || this.lastEpoch !== epoch || at - this.last > 500 || at <= this.last)
+        this.since = at;
+      this.last = at;
+      this.lastEpoch = epoch;
+      this.longest = Math.max(this.longest ?? 0, at - this.since);
+    }
+    note() {
+      const names = motionInputs.map(([, name]) => name).filter(name => this.shown.has(name));
+      const off = this.inputs === 3 ? ' Chest motion off.' :
+        this.inputs === 2 ? ' Chest motion and breathing rate off.' : '';
+      const used = off + ' Animation used ' + (names.join(', ') || 'no additional signals') + '.';
+      const mode = this.inputs === 3 ? 'Trio' : this.inputs === 2 ? 'Duo' : 'Together';
+      if (this.longest === null) return used + (this.inputs === 4
+        ? ' No frame showed all three with a live blink trace.'
+        : ' No frame showed all selected inputs with a live blink trace.');
+      if (this.longest === 0) return used + ' ' + mode + ' with the blink trace in isolated frames only.';
+      const seconds = this.longest < 100 ? 'under 0.1' : (Math.floor(this.longest / 100) / 10).toFixed(1);
+      return used + ' ' + mode + ' for ' + seconds + ' s (longest recorded stretch with a live blink trace).';
+    }
+  }
   if (typeof module === 'object' && module.exports) {
-    module.exports = { TakeCheck, reportTake };
+    module.exports = { TakeCheck, reportTake, MotionOverlap, activePose, channelLabels };
     return;
   }
   const W = 1600,
@@ -248,12 +343,10 @@
     }
     rect(42, 824, 1514, 2, '#c9c3b4');
     if (state.living) {
-      label('LIVING COMICS', 42, 870, 22, teal, 700);
-      const channels = [['Chest', 'breath'], ['Breathing rate', 'drift'], ['Pulse', 'glow']];
-      channels.forEach(([title, key], index) => {
-        const active = ready && !state.still && Number.isFinite(state.pose?.[key]);
-        const status = state.still ? 'Art paused' : active ? 'Live' : 'Waiting';
-        label(title + ' · ' + status, [251, 491, 827][index], 870, 22, active ? teal : ink, active ? 700 : 500);
+      const mode = state.inputs === 3 ? 'TRIO · 3 INPUTS' : state.inputs === 2 ? 'DUO · 2 INPUTS' : 'LIVING COMICS';
+      label(mode, 42, 870, 22, teal, 700, sans, 'left', 188);
+      channelLabels(state, ready).forEach(({text, active}, index) => {
+        label(text, [251, 491, 827][index], 870, 22, active ? teal : ink, active ? 700 : 500);
       });
       label('No face, audio or numeric rates saved.', 1556, 870, 21, ink, 500, sans, 'right', 467);
       return;
@@ -387,15 +480,14 @@
         try { link.click(); } finally { link.remove(); }
         setTimeout(() => URL.revokeObjectURL(url), 60000);
         session = null;
-        const motionNote = s.living ? ' Animation used ' +
-          (s.animated.size ? [...s.animated].join(', ') : 'no additional signals') + '.' : '';
+        const motionNote = s.motion?.note() || '';
         const message = complete
           ? 'Three paired choices and the ending were shown. Check Downloads or save another copy.'
           : 'Partial take · ' + s.finalPrints + ' / 3 choices. ' + reason;
         notify(message + motionNote, false, complete ? null : { n: s.finalPrints, reason });
         if (decodes && s.finalPrints === 3) {
           // A partial review never dispatches the success event.
-          const detail = { blob, living: s.living, motionNote, route: s.finalRoute, filename: link.download, reason, ...s.check.complete };
+          const detail = { blob, living: s.living, inputs: s.inputs, motionNote, route: s.finalRoute, filename: link.download, reason, ...s.check.complete };
           window.dispatchEvent(new CustomEvent(complete ? 'blinkpress:completed' : 'blinkpress:partial', { detail }));
         }
       } catch {
@@ -410,13 +502,13 @@
       const key = state.route.join('.');
       const pose = state.living && state.ready && !state.still ? state.pose : null;
       if (!s.art || s.art.ctx.isContextLost?.()) {
-        s.art = surface(1008, 672);
+        s.art = s.efficient ? surface(840, 560) : surface(1008, 672);
         s.key = null;
       }
       if (key !== s.key || pose || s.wasAnimated) {
         window.NightPost.draw(s.art.el, state.route, pose || undefined);
         s.wasAnimated = !!pose;
-        if (!showsArt(s.art.ctx, 0, 0, 1008, 672)) throw Error('Missing artwork');
+        if (!showsArt(s.art.ctx, 0, 0, s.art.el.width, s.art.el.height)) throw Error('Missing artwork');
         s.key = key;
       }
       if (s.sheet.ctx.isContextLost?.()) s.sheet = surface(outputWidth, outputHeight);
@@ -424,14 +516,25 @@
       ctx.setTransform(outputWidth / W, 0, 0, outputHeight / H, 0, 0);
       drawFrame(ctx, s.art.el, state, s.trace, elapsed);
       if (!showsArt(ctx, 40, 100, 796, 531)) throw Error('Blank frame');
+      // The preview only receives a copy. A missing or lost visible context
+      // must not change the recorded frame or trigger a second art render.
+      if (s.efficient && canvas && !canvas.hidden) {
+        try {
+          const preview = canvas.getContext('2d', soft);
+          if (preview && !preview.isContextLost?.())
+            preview.drawImage(s.art.el, 0, 0, canvas.width, canvas.height);
+        } catch { /* Independent video output remains available. */ }
+      }
       return s.sheet.el;
     }
     async function frame(s) {
-      const state = read();
+      const source = read();
+      const state = { ...source, inputs: s.inputs, pose: s.living ? activePose(source, s.inputs) : null };
       if (!state.live || s.ending || session !== s) return stop();
       const now = performance.now();
       const at = s.mux.count ? Math.max(s.lastTime + 1, Math.round(now - s.started)) : 0;
       const visible = state.ready && !!s.trace.length;
+      const motionFrame = s.motion?.capture(state, visible && !document.hidden);
       if (!state.ready) s.trace.length = 0;
       try {
         let shot;
@@ -446,11 +549,7 @@
         s.check.frame(now, state, visible);
         const bytes = await picture(shot);
         s.mux.add(bytes, at);
-        if (s.living && visible && !state.still) {
-          if (Number.isFinite(state.pose?.breath)) s.animated.add('chest motion');
-          if (Number.isFinite(state.pose?.drift)) s.animated.add('breathing rate');
-          if (Number.isFinite(state.pose?.glow)) s.animated.add('pulse rate');
-        }
+        s.motion?.added(at, motionFrame);
         s.lastTime = at;
         if (visible) s.rendered = true;
         if (s.mux.bytes > 140 * 1024 * 1024) {
@@ -462,17 +561,20 @@
         return stop();
       }
       if (!s.ending) s.loop = setTimeout(() => { s.writing = frame(s); },
-        Math.max(2, 1000 / FPS - (performance.now() - now)));
+        Math.max(2, 1000 / (s.efficient ? 6 : FPS) - (performance.now() - now)));
     }
     function start() {
       if (session) return;
-      if (!read().live) return notify('Start a live SmartSpectra session before recording.', false);
+      const initial = read();
+      if (!initial.live) return notify('Start a live SmartSpectra session before recording.', false);
       try {
+        const living = initial.living, inputs = living ? inputCount(initial.inputs) : 1;
         const s = session = {
           sheet: surface(outputWidth, outputHeight), key: null, art: null,
-          living: read().living, animated: new Set(), wasAnimated: false,
+          inputs, efficient: !!living && initial.efficient === true,
+          living, motion: living ? new MotionOverlap(inputs) : null, wasAnimated: false,
           mux: new window.BlinkWebM(outputWidth, outputHeight), trace: [], started: performance.now(),
-          check: new TakeCheck(window.BlinkSwitch, read()), lastTime: 0,
+          check: new TakeCheck(window.BlinkSwitch, initial), lastTime: 0,
         };
         // Defer until the triggering sample has reached both switches.
         s.loop = setTimeout(() => { s.writing = frame(s); }, 0);
@@ -483,8 +585,10 @@
         notify('The WebM recorder could not start. Reload Blinkpress and check video support.', false);
       }
     }
+    function pauseMotion() { session?.motion?.interrupt(); }
     function invalidate() {
       if (!session || session.ending) return;
+      pauseMotion();
       session.trace.length = 0;
       session.check.invalidate();
     }
@@ -496,7 +600,7 @@
       if (session.trace.length > HISTORY) session.trace.shift();
     }
     return {
-      start, stop, sample, invalidate, selfTest,
+      start, stop, sample, invalidate, selfTest, pauseMotion,
       isRecording: () => Boolean(session && !session.ending),
       isFinalizing: () => Boolean(session?.ending),
     };

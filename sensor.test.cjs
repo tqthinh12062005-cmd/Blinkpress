@@ -12,16 +12,26 @@ const { ValidationCode: V, ProcessingStatus: P, SmartSpectraErrorCode: E } = bin
 function fixture(hooks = {}) {
   const events = [],
     calls = [],
+    cameras = [],
     listeners = {};
   class Camera {
     constructor(options) {
       calls.push(options);
+      this.index = cameras.length;
+      this.callbacks = {};
+      this.options = options;
+      cameras.push(this);
     }
     on(name, cb) {
-      listeners[name] = cb;
+      this.callbacks[name] = listeners[name] = cb;
     }
-    useCamera(selection) {
+    useCamera(selection, settings) {
+      this.settings = settings;
       calls.push(selection);
+    }
+    async checkDeviceReadiness() {
+      calls.push('check');
+      return hooks.check?.(this.index) ?? {verdict:'ready'};
     }
     start() {
       calls.push('start');
@@ -33,9 +43,10 @@ function fixture(hooks = {}) {
     }
     async destroy() {
       calls.push('destroy');
+      await hooks.destroy?.(this.index);
     }
   }
-  const sensor = createSensor({ apiKey: 'unit-test-secret', living: hooks.living, emit: (e) => events.push(e) }, () => ({
+  const sensor = createSensor({ apiKey: 'unit-test-secret', living: hooks.living, precheck: hooks.precheck, minimum: hooks.minimum, emit: (e) => events.push(e) }, () => ({
     ...binding,
     SmartSpectraSDK: Camera,
   }));
@@ -46,10 +57,12 @@ function fixture(hooks = {}) {
   return {
     ...sensor,
     events,
+    cameras,
     calls,
     listeners,
     send,
     metrics: (data, ts) => listeners.metrics(Metrics.encode(data).finish(), ts),
+    checks: () => events.filter((x) => x.type === 'check'),
     rhythms: () => events.filter((x) => x.type === 'rhythm'),
     samples: () => events.filter((x) => x.type === 'sample'),
   };
@@ -289,7 +302,7 @@ test('unplanned camera shutdown blocks queued events even without an explicit er
   f.listeners.processingStatus(P.kIdle);
   f.listeners.validationStatus(V.kOk, 10, '');
   f.send([{ stable: true, detected: true }], 200);
-  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setTimeout(resolve, 550));
   await f.stop();
   assert.deepEqual(
     f.events.map((e) => e.type),
@@ -356,9 +369,50 @@ test('blink mode ignores all optional SDK payloads unless consent is the boolean
     f.listeners.validationStatus(V.kOk, epoch, '');
     f.metrics(fullFrame, epoch);
     assert.deepEqual(f.rhythms(), []);
+    assert.deepEqual(f.checks(), []);
     assert.equal(f.samples().length, 1);
     await f.stop();
   }
+});
+
+test('motion checks are state changes per channel, with no raw measurements or clocks', async () => {
+  const f = fixture({ living: true });
+  await f.start();
+  f.metrics({ breathing: {}, cardio: {} }, epoch);
+  assert.deepEqual(f.checks(), []);
+  const pulse = (measurement, packetUs) =>
+    f.metrics({ cardio: { pulseRate: [measurement] } }, packetUs);
+  pulse(reading(70), epoch);
+  f.listeners.validationStatus(V.kOk, epoch + 1, '');
+  pulse(reading(70, 1), undefined);
+  pulse(reading(70, 2), NaN);
+  pulse({ stable: true, value: 70, confidence: 95 }, epoch + 2);
+  pulse(reading(70, 600000), epoch + 3);
+  pulse(reading(70, 3), epoch + 9000000);
+  const base = 9000000;
+  for (const m of [
+    reading(0, base), reading(70, base + 1, 101),
+    { ...reading(70, base + 2, 33), stable: false }, reading(70, base + 3, 39),
+    { ...reading(70, base + 4), stable: false },
+    reading(70, base + 5), reading(72, base + 6),
+    reading(0, base + 6), // A replay cannot replace the last verdict.
+  ]) pulse(m, epoch + base + 10);
+  assert.deepEqual(f.checks(),
+    ['view', 'clock', 'late', 'invalid', 'weak', 'unstable', 'accepted']
+      .map(state => ({ type: 'check', kind: 'pulse', state })));
+  assert.deepEqual(f.rhythms().map(e => e.value), [70, 72]);
+  assert.deepEqual(f.events.slice(-3).map(e => e.type), ['check', 'rhythm', 'rhythm']);
+  f.metrics({ breathing: {
+    upperTrace: [reading(0, base + 20)],
+    rate: [reading(16, base + 20, 45)],
+  } }, epoch + base + 20);
+  assert.deepEqual(f.events.slice(-4).map(e => [e.kind, e.type]), [
+    ['breath', 'check'], ['breath', 'rhythm'], ['rate', 'check'], ['rate', 'rhythm'],
+  ]);
+  const beforeStop = f.events.length;
+  await f.stop();
+  pulse(reading(0, base + 30), epoch + base + 30);
+  assert.equal(f.events.length, beforeStop);
 });
 
 test('optional channels reject unstable, low confidence, invalid and absent measurements', async () => {
@@ -418,4 +472,334 @@ test('missing permissions for optional metrics stop the sensor with a blink-only
   assert.deepEqual(f.events.map(x => x.type), ['error']);
   assert.match(f.events[0].message, /blink-only/);
   assert.doesNotMatch(JSON.stringify(f.events), /unit-test-secret/);
+});
+
+test('Living validation supplies framing advice only if a safe SDK hint is missing', async () => {
+  const f = fixture({ living: true });
+  await f.start();
+  const validate = f.listeners.validationStatus;
+  validate(V.kChestNotVisible, epoch, '  ');
+  validate(V.kFrameRateTooLow, epoch + 1, null);
+  validate(V.kFaceTooClose, epoch + 2, 'unit-test-secret');
+  validate(V.kExcessiveMotion, epoch + 3);
+  validate(V.kFaceTooClose, epoch + 4, '  Move away from the camera  ');
+  validate(undefined, epoch + 5);
+  assert.match(f.events[0].message, /chest/);
+  assert.match(f.events[1].message, /close other/);
+  assert.match(f.events[2].message, /Move back/);
+  assert.match(f.events[3].message, /steady/);
+  assert.equal(f.events[4].message, 'Move away from the camera');
+  assert.equal(f.events[5].message, 'Center one face in steady light.');
+  assert.ok(f.events.every(e => e.type === 'status' && e.ok === false));
+  assert.doesNotMatch(JSON.stringify(f.events), /unit-test-secret/);
+  await f.stop();
+
+  const blink = fixture();
+  await blink.start();
+  blink.listeners.validationStatus(V.kChestNotVisible, epoch, '');
+  assert.equal(blink.events[0].message, 'Center one face in steady light.');
+  await blink.stop();
+});
+
+test('native error arriving 15 ms after processingStatus wins, terminal blocks input at once', async () => {
+  const f = fixture({living:true});
+  await f.start();
+  f.listeners.processingStatus(P.kRunning);
+  f.listeners.processingStatus(P.kError);
+  f.listeners.validationStatus(V.kOk, epoch, '');
+  f.metrics(fullFrame, epoch);
+  await new Promise(r => setTimeout(r, 15));
+  assert.deepEqual(f.events, []);
+  f.listeners.error(E.kSustainedLowFrameRate,'unit-test-secret',true);
+  await f.stop();
+  assert.equal(f.events.length,1);
+  assert.match(f.events[0].message,/^\[SDK-14 \/ RUN\] Frame rate stayed too low/);
+  assert.doesNotMatch(JSON.stringify(f.events),/unit-test-secret/);
+  assert.equal(f.calls.filter(x=>x==='start').length,1);
+});
+
+test('every declared 3.5.0 error maps to its own numeric diagnostic, unknown error details never escape', async () => {
+  for (const code of [...Object.values(E).filter(v=>v!==0), 98765, 'unit-test-secret', null]) {
+    const f = fixture({ start(){ throw Object.assign(Error('unit-test-secret'), {code}); } });
+    await f.start();
+    await f.stop();
+    assert.equal(f.events.length,1);
+    const expected = Object.values(E).includes(code) ? code : 'UNKNOWN';
+    assert.ok(f.events[0].message.startsWith('[SDK-'+expected+' / START] '),JSON.stringify(f.events));
+    assert.ok(f.events[0].message.length <= 180);
+    assert.doesNotMatch(JSON.stringify(f.events),/unit-test-secret|98765/);
+  }
+});
+
+test('status alone produces a distinct bounded fallback, stop cancels an outstanding timer', async () => {
+  const f = fixture(), cancelled = fixture();
+  await Promise.all([f.start(),cancelled.start()]);
+  for(const x of [f,cancelled]) {
+    x.listeners.processingStatus(P.kStarting);
+    x.listeners.processingStatus(P.kError);
+  }
+  await cancelled.stop();
+  await new Promise(r => setTimeout(r,550));
+  assert.deepEqual(cancelled.events,[]);
+  assert.equal(f.events.length,1);
+  assert.match(f.events[0].message,/^\[STATUS-ERROR \/ START\]/);
+  await f.stop();
+});
+
+test('readiness uses the configured camera before start, ignoring any samples during the check',async()=>{
+  let release;
+  const f=fixture({living:true, precheck:true, check:()=>new Promise(r=>{release=r;})});
+  const starting=f.start();
+  await new Promise(r=>setImmediate(r));
+  f.listeners.validationStatus(V.kOk, epoch,'');
+  f.metrics(fullFrame,epoch);
+  assert.deepEqual(f.events,[{type:'device',state:'checking'}]);
+  assert.deepEqual(f.calls.slice(1),[binding.CameraSelection.default,'check']);
+  assert.equal(f.calls[0].enableTelemetry,false);
+  release({verdict:'ready',reason:'unit-test-secret'});
+  await starting;
+  assert.deepEqual(f.calls.slice(2),['check','start']);
+  assert.deepEqual(f.events,[{type:'device',state:'checking'},{type:'device',state:'ready'}]);
+  await f.stop();
+});
+
+test('hard failures and unrecognized device checks prevent start without exposing a reason, raw SDK diagnostics or credentials', async()=>{
+  for (const [verdict,reason,tag,tip] of [
+    ['limited','capacity','LIMITED',/sustain/],
+    ['blocked','desktop camera permission','BLOCKED / ACCESS',/permission/],
+    ['blocked','authentication failed','BLOCKED / AUTH',/Presage key/],
+    ['inconclusive','network unavailable','INCONCLUSIVE / NETWORK',/network/],
+    ['inconclusive','camera permission required','INCONCLUSIVE / ACCESS',/permission/],
+    ['inconclusive','authentication failed','INCONCLUSIVE / AUTH',/Presage key/],
+    ['inconclusive','Camera unavailable','INCONCLUSIVE / INPUT',/webcam/],
+    ['inconclusive','Cancelled','INCONCLUSIVE / BUSY',/previous session/],
+    ['inconclusive','too slow','INCONCLUSIVE / LOAD',/busy apps/],
+    ['unknown','unreported','UNKNOWN',/not established/],
+    ['ready ','rejected','UNKNOWN',/not established/],
+  ]) {
+    const f=fixture({living:true,precheck:true,check:()=>({verdict,reason:reason+' unit-test-secret',diagnostics:'unit-test-secret'})});
+    await f.start();
+    await f.stop();
+    assert.deepEqual(f.calls.slice(2),['check','destroy']);
+    assert.deepEqual(f.events.map(e=>e.type),['device','error']);
+    assert.ok(f.events[1].message.startsWith('[CHECK-'+tag+'] '));
+    assert.match(f.events[1].message,tip);
+    assert.ok(f.events[1].message.length <=180);
+    assert.doesNotMatch(JSON.stringify(f.events),/unit-test-secret/);
+  }
+});
+
+test('cancelling a pending check cannot start measurement or destroy an in-use SDK',async()=>{
+  let release;
+  const f=fixture({living:true,precheck:true,check:()=>new Promise(r=>{release=r;})});
+  const starting=f.start();
+  await new Promise(r=>setImmediate(r));
+  const stopping=f.stop();
+  await new Promise(r=>setImmediate(r));
+  assert.equal(f.calls.at(-1),'check');
+  release({verdict:'ready'});
+  await Promise.all([starting,stopping]);
+  assert.deepEqual(f.calls.slice(2),['check','destroy']);
+  assert.deepEqual(f.events,[{type:'device',state:'checking'}]);
+});
+
+test('blink-only skips device probe and a rejected check is torn down without calling start',async()=>{
+  const b=fixture({precheck:true,living:false});
+  await b.start();
+  await b.stop();
+  assert.ok(!b.calls.includes('check'));
+  const f=fixture({precheck:true,living:true,check(){throw Object.assign(Error('unit-test-secret'),{code:E.kInputUnavailable});}});
+  await f.start();
+  await f.stop();
+  assert.deepEqual(f.calls.slice(2),['check','destroy']);
+  assert.match(f.events[1].message,/^\[SDK-7 \/ CHECK\]/);
+  assert.doesNotMatch(JSON.stringify(f.events),/unit-test-secret/);
+});
+
+test('plain inconclusive starts once with an explicit advisory, never providing its own live input',async()=>{
+  for (const reason of ['',undefined,null,'Insufficient evidence','Not enough data to determine performance','unit-test-secret']) {
+    const f=fixture({living:true,precheck:true,check:()=>({verdict:'inconclusive',reason,diagnostics:'unit-test-secret'})});
+    await f.start();
+    await f.start();
+    assert.deepEqual(f.calls.slice(2),['check','start']);
+    assert.deepEqual(f.events,[{type:'device',state:'checking'},{type:'device',state:'inconclusive'}]);
+    assert.equal(f.calls[0].enableTelemetry,false);
+    f.metrics(fullFrame,epoch); // No validation yet.
+    assert.deepEqual(f.samples(),[]);
+    assert.deepEqual(f.rhythms(),[]);
+    await f.stop();
+    assert.deepEqual(f.calls.slice(2),['check','start','stop','destroy']);
+  }
+});
+
+test('indeterminate capacity cannot clear an SDK error, grant access, retry or release secrets', async()=>{
+  for (const code of [E.kAuthenticationFailed,E.kInputUnavailable,E.kCreditExhausted,E.kMetricNotAuthorized,E.kSustainedLowFrameRate]) {
+    const f=fixture({living:true,precheck:true,check:()=>({verdict:'inconclusive',reason:'Pending'})});
+    await f.start();
+    f.listeners.processingStatus(P.kRunning);
+    f.listeners.processingStatus(P.kError);
+    f.listeners.error(code,'unit-test-secret',true);
+    f.listeners.validationStatus(V.kOk,epoch,'');
+    f.metrics(fullFrame,epoch);
+    await f.stop(); await f.start();
+    assert.deepEqual(f.calls.slice(2),['check','start','stop','destroy']);
+    assert.deepEqual(f.events.map(x=>x.type),['device','device','error']);
+    assert.ok(f.events[2].message.startsWith('[SDK-'+code+' / RUN]'));
+    assert.ok(!JSON.stringify(f.events).includes('unit-test-secret'));
+  }
+});
+
+test('cancellation during an inconclusive device check never opens a session',async()=>{
+  let release;
+  const f=fixture({living:true,precheck:true,check:()=>new Promise(r=>{release=r;})});
+  const work=f.start();
+  await new Promise(r=>setImmediate(r));
+  const closing=f.stop();
+  release({verdict:'inconclusive',reason:'Insufficient evidence'});
+  await Promise.all([work,closing]);
+  assert.deepEqual(f.calls.slice(2),['check','destroy']);
+  assert.deepEqual(f.events,[{type:'device',state:'checking'}]);
+});
+
+test('missing or malformed readiness verdict cannot accidentally enter live capture',async()=>{
+  for (const response of [false,{},'inconclusive',{verdict:'unknown'},{verdict:'inconclusive',reason:{}}]) {
+    const f=fixture({living:true,precheck:true,check:()=>response});
+    await f.start();
+    await f.stop();
+    assert.deepEqual(f.calls.slice(2),['check','destroy']);
+    assert.match(f.events.at(-1).message,/^\[CHECK-UNKNOWN\]/);
+  }
+});
+
+const guided = {living:true,precheck:true};
+const verdicts = (...states) => i => ({verdict:states[i], reason:'Test evidence'});
+const limitedChecks = n => Array.from({length:5-n}, (_, i) => ({
+  type:'device',state:'checking',...(i ? {inputs:4-i} : {})
+}));
+test('guided Living uses the lighter camera request on every workload, never changing manual or blink-only capture',async()=>{
+  for (const opts of [guided, {living:true}, {living:false, precheck:true}]) {
+    const f=fixture({...opts,minimum:2});
+    await f.start();
+    assert.equal(f.cameras.length,1);
+    assert.deepEqual(f.cameras[0].settings, opts===guided ? {width:640,height:480,fps:30} : undefined);
+    assert.equal(f.calls.filter(c=>c==='check').length,opts===guided ? 1 : 0);
+    assert.equal(f.calls.filter(c=>c==='start').length,1);
+    await f.stop();
+  }
+});
+
+test('limited four-input check can select blink, breathing rate and pulse with no chest trace or retired callbacks', async()=>{
+  const f=fixture({...guided,minimum:3,check:verdicts('limited','ready')});
+  await f.start();
+  assert.deepEqual(f.events,[...limitedChecks(3),{type:'device',state:'ready',inputs:3}]);
+  assert.deepEqual(f.calls.filter(c=>typeof c==='string'),['check','destroy','check','start']);
+  const M=binding.MetricType;
+  assert.deepEqual(f.cameras.map(c=>c.options.requestedMetrics),[
+    [M.BLINKING,M.CHEST_BREATHING,M.BREATHING_RATE,M.PULSE_RATE],
+    [M.BLINKING,M.BREATHING_RATE,M.PULSE_RATE],
+  ]);
+  for (const c of f.cameras) {
+    assert.deepEqual(c.settings,{width:640,height:480,fps:30});
+    assert.equal(c.options.enableTelemetry,false);
+    assert.equal(c.options.enableAccumulatedOutput,false);
+  }
+  const old=f.cameras[0].callbacks;
+  old.validationStatus(V.kOk,epoch,'');
+  old.metrics(Metrics.encode(fullFrame).finish(),epoch);
+  old.processingStatus(P.kError);
+  old.error(E.kConfigurationFailed,'unit-test-secret');
+  assert.equal(f.events.length,3);
+  f.listeners.validationStatus(V.kOk,epoch,'');
+  f.metrics(fullFrame,epoch);
+  assert.equal(f.samples().length,1);
+  assert.deepEqual(f.checks().map(m=>m.kind),['rate','pulse']);
+  assert.deepEqual(f.rhythms().map(m=>m.kind),['rate','pulse']);
+  await f.stop();
+  assert.deepEqual(f.calls.filter(c=>typeof c==='string'),['check','destroy','check','start','stop','destroy']);
+});
+
+test('the two-input alternative needs two limited checks and explicit permission, never forwarding unsolicited breathing data',async()=>{
+  const f=fixture({...guided,minimum:2,check:verdicts('limited','limited','inconclusive')});
+  await f.start();
+  assert.deepEqual(f.calls.filter(c=>typeof c==='string'),['check','destroy','check','destroy','check','start']);
+  assert.deepEqual(f.events,[...limitedChecks(2),{type:'device',state:'inconclusive',inputs:2}]);
+  const M=binding.MetricType;
+  assert.deepEqual(f.cameras[2].options.requestedMetrics,[M.BLINKING,M.PULSE_RATE]);
+  assert.deepEqual(f.cameras[2].settings,{width:640,height:480,fps:30});
+  f.listeners.validationStatus(V.kOk,epoch,'');
+  f.metrics(fullFrame,epoch);
+  assert.equal(f.samples().length,1);
+  assert.deepEqual(f.checks().map(m=>m.kind),['pulse']);
+  assert.deepEqual(f.rhythms().map(m=>m.kind),['pulse']);
+  f.listeners.error(E.kSustainedLowFrameRate,'unit-test-secret',true);
+  await f.stop();
+  assert.equal(f.calls.filter(c=>c==='start').length,1);
+  assert.equal(f.calls.filter(c=>c==='destroy').length,3);
+  assert.match(f.events.at(-1).message,/SDK-14/);
+});
+
+test('only numeric authorized minima reduce the input set and a limited final check never starts',async()=>{
+  for (const minimum of [undefined,'2',null,1,true,2.5,4,3,2]) {
+    const floor=minimum===2||minimum===3 ? minimum : 4;
+    const f=fixture({...guided,minimum,check:verdicts('limited','limited','limited')});
+    await f.start();
+    await f.stop();
+    assert.deepEqual(f.events.slice(0,-1),limitedChecks(floor));
+    assert.ok(f.events.at(-1).message.startsWith('[CHECK-LIMITED]'));
+    assert.ok(f.events.at(-1).message.includes(floor+' inputs'));
+    assert.ok(f.events.at(-1).message.length<=180);
+    assert.equal(f.cameras.length,5-floor);
+    assert.equal(f.calls.filter(c=>c==='destroy').length,5-floor);
+    assert.ok(!f.calls.includes('start'));
+  }
+});
+
+test('permission, network or unknown verdicts never reduce the workload, nor do failures after start',async()=>{
+  for (const verdict of ['blocked','missing','inconclusive']) {
+    const f=fixture({...guided,minimum:2,check:()=>({verdict,reason:'network unavailable'})});
+    await f.start(); await f.stop();
+    assert.equal(f.cameras.length,1);
+    assert.deepEqual(f.calls.slice(2),['check','destroy']);
+  }
+  const f=fixture({...guided,minimum:2,check:verdicts('ready')});
+  await f.start();
+  f.listeners.error(E.kSustainedLowFrameRate,'unit-test-secret',true);
+  await f.stop();
+  assert.equal(f.cameras.length,1);
+  assert.deepEqual(f.calls.slice(2),['check','start','stop','destroy']);
+});
+
+test('cancelling during an asynchronous handoff waits for cleanup and prevents the next camera instance',async()=>{
+  let release;
+  const f=fixture({...guided,minimum:2,check:verdicts('limited'),destroy:()=>new Promise(r=>{release=r;})});
+  const starting=f.start();
+  await new Promise(r=>setImmediate(r));
+  assert.deepEqual(f.calls.slice(2),['check','destroy']);
+  f.cameras[0].callbacks.error(E.kInputUnavailable,'unit-test-secret');
+  let done=false;
+  const closing=f.stop().then(()=>done=true);
+  await new Promise(r=>setImmediate(r));
+  assert.equal(done,false);
+  release();
+  await Promise.all([starting,closing]);
+  assert.equal(done,true);
+  assert.deepEqual(f.events,limitedChecks(4));
+  assert.deepEqual(f.calls.slice(2),['check','destroy']);
+});
+
+test('failed handoff is not retried and a cancelled second check cannot start a reduced measurement',async()=>{
+  const broken=fixture({...guided,minimum:2,check:verdicts('limited'),destroy:()=>{throw Error('unit-test-secret');}});
+  await broken.start(); await broken.stop();
+  assert.deepEqual(broken.calls.slice(2),['check','destroy']);
+  assert.deepEqual(broken.events.map(e=>e.type),['device','error']);
+  assert.doesNotMatch(JSON.stringify(broken.events),/unit-test-secret/);
+  let release;
+  const f=fixture({...guided,minimum:2,check:i=>i===0?{verdict:'limited'}:new Promise(r=>{release=r;})});
+  const starting=f.start();
+  await new Promise(r=>setImmediate(r));
+  const closing=f.stop();
+  release({verdict:'ready'});
+  await Promise.all([starting,closing]);
+  assert.deepEqual(f.events,limitedChecks(3));
+  assert.deepEqual(f.calls.filter(c=>typeof c==='string'),['check','destroy','check','destroy']);
 });

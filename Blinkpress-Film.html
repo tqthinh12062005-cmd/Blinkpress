@@ -399,10 +399,10 @@ footer{border-top:1px solid var(--rule);font-size:.94rem;color:var(--muted);padd
 <li><button type="button" data-at="0" aria-current="true" aria-controls="film"><time datetime="PT0S">00:00</time>Pip’s last spark</button></li>
 <li><button type="button" data-at="5" aria-controls="film"><time datetime="PT5S">00:05</time>Seven blinks, three choices</button></li>
 <li><button type="button" data-at="22.072" aria-controls="film"><time datetime="PT22.072S">00:22</time>Pass the page by QR</button></li>
-<li><button type="button" data-at="30" aria-controls="film"><time datetime="PT30S">00:30</time>Choose another ending</button></li>
-<li><button type="button" data-at="40" aria-controls="film"><time datetime="PT40S">00:40</time>Keep a postcard</button></li>
+<li><button type="button" data-at="30" aria-controls="film"><time datetime="PT30S">00:30</time>Undo and choose again</button></li>
+<li><button type="button" data-at="40" aria-controls="film"><time datetime="PT40S">00:40</time>Keep the comic</button></li>
 </ol>
-<p id="source">The yellow line shows real SmartSpectra blinks recorded on Windows. The phone view uses mobile browser emulation.</p>
+<p id="source">Windows recording from 00:05 to 00:22. Look for one cleared hold, then a fresh pair. The phone scenes use touch emulation.</p>
 <a href="Blinkpress-Watch.html">Step through the blink trace</a>
 </section>
 </div>
@@ -414,12 +414,12 @@ footer{border-top:1px solid var(--rule);font-size:.94rem;color:var(--muted);padd
 <a class="cta" href="Blinkpress-Studio.html#story/pip/22">Finish the comic</a>
 </section>
 <details class="notes"><summary>Scene descriptions and recording notes</summary>
-<p><b>00:00–00:05</b> Pip, a cat with a red scarf, has one last spark of daylight to deliver.</p>
+<p><b>00:00–00:05</b> Blink once to hold an answer and again to choose it. Pip, a cat with a red scarf, has one last spark of daylight to deliver.</p>
 <p><b>00:05–00:22</b> In the complete Windows recording, the first blink holds an option. A second confirms it. Pip takes the balloon. Tracking pauses before the flower is confirmed, so the hold clears. A fresh pair picks the flower. The last pair gives it to a whale.</p>
 <p><b>00:22–00:30</b> A QR postcard carries the first two choices into the web studio. The link contains Pip and the choices. The blink trace stays out of the postcard.</p>
-<p><b>00:30–00:40</b> The web studio opens in a phone-sized browser. Choosing the town changes only the last panel.</p>
+<p><b>00:30–00:40</b> The web studio opens in a phone-sized browser. A tap chooses the whale. Undo takes back just that panel. At 00:36, the town receives the flower instead.</p>
 <p><b>00:40–00:50</b> Sunflowers lean from every roof. The finished comic can be saved and shared as a postcard.</p>
-<p>The desktop clip shows blink input from SmartSpectra Node SDK 3.5.0. The QR code was decoded in software. The phone scene uses screenshots from a touch-enabled mobile browser emulator. The instrumental score was created with OpenAI Sound. The film includes no physical phone test, pulse reading or breathing measurement.</p>
+<p>The Windows clip shows SmartSpectra Node SDK 3.5.0 blink input. The player chose the first highlighted answer each time. Undo and the alternate ending are camera-free demonstrations. The QR code was decoded in software. The phone scene uses screenshots from a touch-enabled mobile browser emulator. The instrumental score was created with OpenAI Sound. The film includes no physical phone test, pulse reading or breathing measurement.</p>
 </details>
 </main>
 <footer class="wrap"><span>Blinkpress &nbsp; / &nbsp; Prints 221 &amp; 223</span>
@@ -430,49 +430,87 @@ const video=document.querySelector('#film');
 const play=document.querySelector('#play');
 const statusLine=document.querySelector('#status');
 const chapters=Array.from(document.querySelectorAll('[data-at]'));
-let pending=false, queued=false, seek=null;
-function sync() {
-  const t=seek??video.currentTime;
-  const current=chapters.filter(node=>Number(node.dataset.at)<=t+.0001).pop();
-  chapters.forEach(node=>node===current?node.setAttribute('aria-current','true'):node.removeAttribute('aria-current'));
-  play.textContent=queued?'Cancel play':video.ended?'Replay':!video.paused?'Pause':t>0?'Continue':'Play film';
+const movie=video.querySelector('source').src;
+let seek=null, pending=null, blobUrl=null;
+function sync(){
+  const current=chapters.filter(node=>Number(node.dataset.at)<=(seek??video.currentTime)+.0001).pop();
+  for(const node of chapters)if(node===current)node.setAttribute('aria-current','true');else node.removeAttribute('aria-current');
+  play.textContent=pending?'Cancel jump':video.ended?'Replay':!video.paused?'Pause':video.currentTime>0?'Continue':'Play film';
 }
-function start() {
-  if(pending){
-    queued=true;
-    statusLine.textContent='Loading the film…';
-    sync();
-    return;
-  }
-  queued=false;
+function cancel(){
+  if(pending)pending.abort();
+  pending=null;
+  seek=null;
   statusLine.textContent='';
-  if(seek!==null && video.readyState>=1){video.currentTime=seek;seek=null}
+  sync();
+}
+function start(){
+  if(seek!==null&&video.readyState>=1){video.currentTime=seek;seek=null}
+  statusLine.textContent='';
   video.play().catch(error=>{
     if(error.name!=='AbortError')statusLine.textContent='Press play on the video or download the MP4.';
     sync();
   });
   sync();
 }
-for(const item of chapters)item.onclick=()=>{seek=Number(item.dataset.at);start()};
+function canJump(t){
+  for(let i=0;i<video.seekable.length;i++)
+    if(video.seekable.start(i)<=t&&t<=video.seekable.end(i))return true;
+  return false;
+}
+// The host may ignore byte ranges. Leave ordinary playback native and
+// prepare a local seekable copy only on a jump outside the seekable range.
+async function jump(t){
+  if(pending){seek=t;sync();return}
+  seek=t;
+  if(!t||blobUrl||location.protocol==='file:'||canJump(t)||!window.fetch){start();return}
+  video.pause();
+  const task=pending=new AbortController();
+  statusLine.textContent='Preparing the selected scene…';
+  sync();
+  try{
+    const response=await fetch(movie,{signal:task.signal});
+    if(!response.ok)throw Error();
+    const data=await response.blob();
+    if(task!==pending)return;
+    if(!data.size||data.type.split(';')[0]!=='video/mp4')throw Error();
+    blobUrl=URL.createObjectURL(data);
+    video.src=blobUrl;
+    video.load();
+  }catch{
+    if(task!==pending)return;
+    if(!canJump(seek)){cancel();statusLine.textContent='Jump unavailable. Try Play film or download the MP4.';return}
+  }
+  pending=null;
+  start();
+}
+for(const item of chapters)item.onclick=()=>{
+  const t=Number(item.dataset.at);
+  if(!t)cancel();
+  jump(t);
+};
 play.onclick=()=>{
-  if(queued){queued=false;seek=null;statusLine.textContent='';sync();return}
+  if(pending){cancel();return}
   if(!video.paused){video.pause();return}
   if(video.ended)seek=0;
   start();
 };
 video.addEventListener('loadedmetadata',()=>{
-  if(seek!==null){video.currentTime=seek;seek=null}
+  if(!pending&&seek!==null){video.currentTime=seek;seek=null}
   sync();
 });
+video.addEventListener('play',()=>{if(pending)cancel();sync()});
 for(const name of ['timeupdate','playing','pause','ended','seeked'])video.addEventListener(name,sync);
 video.addEventListener('error',()=>{
-  if(video.getAttribute('src')?.startsWith('blob:')){
-    URL.revokeObjectURL(video.src);
+  if(blobUrl){
+    URL.revokeObjectURL(blobUrl);
+    blobUrl=null;
     video.removeAttribute('src');
     video.load();
-  }else statusLine.textContent='Playback unavailable. Download the MP4 to watch the film.';
+  }
+  cancel();
+  statusLine.textContent='Playback unavailable. Download the MP4 to watch the film.';
 });
-video.preload='metadata';
 </script>
 </body>
 </html>

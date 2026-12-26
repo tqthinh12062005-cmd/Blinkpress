@@ -56,6 +56,15 @@
   const returnKey = 'blinkpress-local-return';
   const quickBox = $('quick');
   const livingReturn = returnKey + '-living';
+  const speedReturn = returnKey + '-speed';
+  const quickSpeed = $('quickSpeed');
+  for (const preset of $('speed').options) quickSpeed.add(new Option(preset.text, preset.value));
+  function setSpeed(value) {
+    quickSpeed.value = $('speed').value = BlinkTiming.scanPreset(value);
+  }
+  quickSpeed.onchange = () => setSpeed(quickSpeed.value);
+  $('speed').onchange = () => setSpeed($('speed').value);
+  setSpeed($('speed').value);
   // Only an opted-in session can create a motion buffer. It is independent
   // of the blink switch and is neither part of a print nor a story link.
   const channels = [
@@ -63,12 +72,69 @@
     ['rate', 'rateReading', n => Math.round(n) + ' breaths/min'],
     ['pulse', 'pulseReading', n => Math.round(n) + ' bpm'],
   ];
+  const preflight = () => !!(live?.auto && live.living);
+  function activeInput(key) {
+    return !live?.check || live.check.includes(key);
+  }
+  function profileText(n) {
+    return n === 3 ? 'Trio · Blink, breathing rate and pulse.' :
+      n === 2 ? 'Duo · Blink and pulse.' : 'All four inputs.';
+  }
+  // The recorder draws a separate canvas. Recheck freshness at the time it
+  // reads the pose, independently of the preview's animation timer.
+  function recordedPose() {
+    if (!live?.living || !ready || live.still) return null;
+    const now = performance.now();
+    if (now - lastWall > 1500) return null;
+    const {breath, glow, drift} = live.motion.frame(now);
+    return [breath, glow, drift].some(Number.isFinite) ? {breath, glow, drift} : null;
+  }
+  function setText(id, text) {
+    const el = $(id);
+    if (el.textContent !== text) el.textContent = text;
+  }
+  function showProgress(now, frame) {
+    const check = live.check;
+    const elapsed = Math.floor(Math.max(0, now - live.started) / 1000);
+    setText('checkTime', Math.max(0,live.budget / 1000 - elapsed) + ' s left');
+    if (live.devicePending) {
+      setText('checkHeading','Checking device…');
+      setText('checkTip', live.inputs === 4 ?
+        'Allow desktop camera access if prompted. Checking all four inputs at a lower camera resolution. Keep this tab open.' :
+        'The previous check was limited. Testing a lighter setup. ' + profileText(live.inputs) + ' No measurement has started.');
+      setText('checkBreaks','Step 1 of 2 · No video yet');
+      for (const kind of ['blink','breath','rate','pulse']) {
+        setText('check-' + kind, activeInput(kind) ? 'Pending' : 'Off');
+        const row = $('check-' + kind).parentElement;
+        row.classList.remove('ok');
+        row.classList.toggle('excluded',!activeInput(kind));
+      }
+      return;
+    }
+    const list = [['blink', ready ? 'Ready' : 'Waiting for view'],
+      ...channels.map(([kind]) => [kind,check.label(kind,frame)])];
+    let count = 0;
+    for (const [kind, label] of list) {
+      if (label === 'Ready') count++;
+      const id = 'check-' + kind;
+      setText(id,label);
+      $(id).parentElement.classList.toggle('ok',label === 'Ready');
+      $(id).parentElement.classList.toggle('excluded',label === 'Off');
+    }
+    setText('checkHeading',live.still ? 'Art is paused' :
+      count === live.inputs ? 'Hold steady…' : count + ' of ' + live.inputs + ' inputs ready');
+    setText('checkTip',live.still ? 'If comfortable, select Resume art above the picture. Measurement continues while art is paused.' :
+      !ready && signalMessage ? signalMessage : count === live.inputs ?
+      'Keep looking at the camera. REC starts after two seconds together.' :
+      'Keep your face, shoulders and upper chest in view. Breathe normally without talking. Allow about 45 seconds of steady tracking.');
+    setText('checkBreaks', 'Step 2 of 2 · View interruptions · ' + check.interruptions);
+  }
   function setRhythms(frame) {
     for (const [key, field, describe] of channels) {
-      const current = Number.isFinite(frame?.[key]);
+      const current = activeInput(key) && Number.isFinite(frame?.[key]);
       if (current) live.seen.add(key);
-      const label = !live?.living ? '' : current
-        ? key === 'breath' && live.still ? 'Detected' : describe(frame[key])
+      const label = !live?.living ? '' : !activeInput(key) ? 'Off' : current
+        ? preflight() ? 'Ready' : live.still ? 'Detected' : live.guide ? 'Live' : describe(frame[key])
         : live.seen.has(key) ? 'Paused' : 'Waiting';
       if ($(field).textContent !== label) {
         $(field).textContent = label;
@@ -77,14 +143,22 @@
     }
   }
   function paintMotion(now, force = false) {
-    if (!live?.living || (!force && now - live.lastDraw < 64)) return;
+    // Keep the expensive preview still during warm-up. Availability and
+    // gate timing keep updating. The video renderer has its own canvas.
+    if (!live?.living || (!force && now - live.lastDraw < (live.guide ? 125 : 64))) return;
     live.lastDraw = now;
     const frame = ready ? live.motion.frame(now) : null;
-    const moving = !live.still && frame && [frame.breath, frame.glow, frame.drift].some(Number.isFinite);
+    const moving = !preflight() && !live.still && frame && [frame.breath, frame.glow, frame.drift].some(Number.isFinite);
+    if (preflight()) {
+      live.check.observe(now,frame,ready && !live.still && !document.hidden && now - lastWall <= 1500);
+      showProgress(now,frame);
+    }
     setRhythms(frame);
     // Strip numeric rates before passing coordinates to the renderer.
     const pose = moving ? { breath: frame.breath, glow: frame.glow, drift: frame.drift } : null;
-    if (force || live.pose || pose) draw(art, votes, pose || undefined);
+    // During guided REC the exporter mirrors its art into this preview.
+    // Redraw forced transitions immediately; never throttle SDK samples.
+    if (force || (!live.guide && (live.pose || pose))) draw(art, votes, pose || undefined);
     live.pose = pose;
   }
   function motionButton() {
@@ -93,6 +167,7 @@
   $('stillArt').onclick = () => {
     if (!live?.living) return;
     live.still = !live.still;
+    if (live.still) { live.check?.resetHold(); recorder.pauseMotion(); }
     motionButton();
     paintMotion(performance.now(), true);
     defocus();
@@ -128,7 +203,13 @@
   }
   function updateCoach(now) {
     if (!quickMode) return;
-    if (!live) {
+    const clock = $('takeClock');
+    clock.hidden = !live?.guide || !live.recordUntil || locked;
+    if (!clock.hidden) {
+      const seconds = Math.max(0, Math.min(120, Math.ceil((live.recordUntil - now) / 1000)));
+      setText('takeClock', seconds + ' s left');
+    }
+    if (!live?.guide) {
       if (partial) {
         cue('partial', partial.n, 'Partial recording · ' + partial.n + ' of 3 choices',
           partial.reason, 'CAMERA OFF');
@@ -142,11 +223,16 @@
       cue('end', n, 'Story complete · ' + seconds + (seconds === 1 ? ' second' : ' seconds') + ' left',
         ready ? 'Keep facing the camera until it stops. No more pairs needed.' :
           'Signal paused. Your choices are safe. Keep facing the camera until it stops.', count);
+    } else if (preflight()) {
+      cue('wait', n, live.devicePending ? 'Camera check · Step 1 of 2' :
+        live.still ? 'Resume art to check all inputs' : 'Signal check · Step 2 of 2',
+        'No video yet. Wait for REC before choosing. Esc stops the camera.', 'WAIT');
     } else if (!ready || live.auto) {
       cue('wait', n, live.auto ? 'Look straight at the camera' : 'Signal paused',
         signalMessage || 'Wait for REC before starting your first pair.', 'WAIT');
     } else if (sw.last < sw.lockUntil) {
-      cue('rest', n, 'Choice confirmed · Rest', (3 - n) + (n === 1 ? ' choices' : ' choice') + ' left. Wait for the green prompt.', count);
+      cue('rest', n, live.undone ? 'Panel undone · Rest' : 'Choice confirmed · Rest',
+        (3 - n) + (n === 2 ? ' choice' : ' choices') + ' left. Wait for the next prompt.', count);
     } else {
       const title = labels()[focus];
       const utility = title === 'Stop camera' || title === 'Undo last panel';
@@ -154,10 +240,12 @@
         cue('again', n, 'Blink again for ' + title, utility ? 'Wait to cancel. Your recording will continue.' :
           'Open your eyes, then blink once more. Wait to cancel.', count);
       } else if (utility) {
-        cue('wait', n, title + ' is highlighted', 'Wait for a story choice to continue. Two blinks activate this control.', count);
+        cue('wait', n, title + ' is highlighted', 'Two blinks activate this control. Next up · ' + labels()[nextRow()], count);
       } else {
+        const gap = sw.minMs <= 500 && sw.windowMs >= 500 ? 'About half a second apart.' :
+          (sw.minMs / 1000) + '–' + (sw.windowMs / 1000) + ' s apart.';
         cue('pair', n, 'Blink twice for ' + title,
-          'About half a second apart. Wait for the next prompt before repeating.', count);
+          gap + ' Wait to skip. Next up · ' + labels()[nextRow()], count);
       }
     }
   }
@@ -169,11 +257,39 @@
   function quickStatus(text) {
     $('quickStatus').textContent = text;
     $('quickStatus').hidden = !text;
+    // Never copy diagnostic prose, SDK hints or any dynamically supplied text.
+    const code = /^\[(?:(?:SDK-(?:[1-9]|10|11|13|14|UNKNOWN)|STATUS-(?:ERROR|IDLE)) \/ (?:CHECK|CAMERA|INIT|START|RUN)|CHECK-(?:LIMITED|BLOCKED|INCONCLUSIVE|TIMEOUT|UNKNOWN|SELECTION)(?: \/ (?:CREDITS|NETWORK|AUTH|METRICS|ACCESS|BUSY|LOAD|INPUT|SETUP))?|SIGNAL-(?:PAUSED|VIEW|CLOCK|STALE|QUALITY|MISSING|HOLD)|CLOSE)\]/.exec(text)?.[0];
+    $('supportCode').hidden = !code;
+    $('codeValue').textContent = code || '';
+    $('copyCode').textContent = 'Copy code only';
   }
+  $('copyCode').onclick = async () => {
+    const code = $('codeValue').textContent;
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      if ($('codeValue').textContent === code) $('copyCode').textContent = 'Code copied';
+    } catch {
+      $('copyCode').textContent = 'Select code to copy';
+    }
+  };
+  function profileOptions() {
+    const enabled = $('quickLiving').checked;
+    $('minimumRow').hidden = !enabled;
+    $('quickMinimum').disabled = !enabled || connecting || currentMode === 'checking';
+    if (!enabled) $('quickMinimum').value = '3';
+    const n = Number($('quickMinimum').value);
+    setText('profileHelp', n === 4 ? 'Stop if the device cannot support all four inputs.' :
+      n === 3 ? 'Check four first. If limited, try three without chest motion.' :
+      'Check four, then three if limited. If still limited, try only blink and pulse.');
+  }
+  $('quickLiving').onchange = profileOptions;
+  $('quickMinimum').onchange = profileOptions;
   function updateButtons() {
+    profileOptions();
     $('quickStart').disabled = !videoReady || connecting || currentMode === 'checking' ||
       (!returning() && !$('quickAgree').checked);
-    for (const name of ['remember', 'quickAgree', 'quickLiving', 'forgetKey', 'quickKey'])
+    for (const name of ['remember', 'quickAgree', 'quickLiving', 'forgetKey', 'quickKey', 'quickSpeed'])
       $(name).disabled = connecting || currentMode === 'checking';
   }
   function accountView(mode) {
@@ -210,6 +326,7 @@
     quickStatus(message);
     accountView('checking');
     if (!quickBox.open) show('quick');
+    if (message) quickBox.scrollTop = 0;
     let mode = 'unavailable';
     try {
       const response = await post('/quick/state', {});
@@ -222,13 +339,15 @@
     accountView(mode);
   }
   function dropReturn() {
-    try { sessionStorage.removeItem(returnKey); sessionStorage.removeItem(livingReturn); } catch {}
+    try {
+      for (const name of [returnKey, livingReturn, speedReturn]) sessionStorage.removeItem(name);
+    } catch {}
   }
-  function startQuickCapture(proof, living) {
+  function startQuickCapture(proof, living, minimum) {
     dropReturn();
     if (!proof || document.hidden) return showQuick('Return to this tab and connect again.');
     closeDialog(quickBox);
-    begin('', proof, living);
+    begin('', proof, living, minimum);
   }
   $('createAccount').onclick = () => {
     $('signupHelp').hidden = false;
@@ -258,6 +377,8 @@
     if (!videoReady) return;
     const version = entryVersion;
     const living = $('quickLiving').checked;
+    const minimum = living ? Number($('quickMinimum').value) : undefined;
+    if (living && ![2,3,4].includes(minimum)) return;
     const grant = returning() ? '' : $('quickKey').value.trim();
     $('quickKey').value = '';
     connecting = true;
@@ -265,21 +386,23 @@
     quickStatus('Connecting to SmartSpectra…');
     try {
       const response = await post('/quick/start', {
-        consent: true, adult: true, record: true, key: grant, living,
+        consent: true, adult: true, record: true, key: grant, living, minimum,
         useSaved: currentMode === 'saved', remember: currentMode === 'empty' && $('remember').checked,
       });
       if (!response.ok) throw Error();
       const { proof, redirect } = await response.json();
       if (version !== entryVersion || !quickBox.open) return;
-      if ((!returning() && !$('quickAgree').checked) || living !== $('quickLiving').checked || document.hidden) {
+      if ((!returning() && !$('quickAgree').checked) || living !== $('quickLiving').checked ||
+          (living && minimum !== Number($('quickMinimum').value)) || document.hidden) {
         quickStatus('Setup paused. Confirm again when this tab is visible.');
         return;
       }
       if (redirect) {
         sessionStorage.setItem(returnKey, proof);
-        sessionStorage.setItem(livingReturn, living ? 'yes' : 'no');
+        sessionStorage.setItem(livingReturn, living ? String(minimum) : 'no');
+        sessionStorage.setItem(speedReturn, BlinkTiming.scanPreset(quickSpeed.value));
         location.assign(redirect);
-      } else startQuickCapture(proof, living);
+      } else startQuickCapture(proof, living, minimum);
     } catch {
       dropReturn();
       if (version === entryVersion && quickBox.open)
@@ -291,16 +414,19 @@
   };
   function openQuickEntry() {
     const result = new URLSearchParams(location.search).get('result');
-    let proof, living = false;
+    let proof, minimum, living = false;
     if (result) history.replaceState(null, '', '/?quick=1');
     if (result === 'resume') {
       try {
         proof = sessionStorage.getItem(returnKey);
-        living = sessionStorage.getItem(livingReturn) === 'yes';
-      } catch {}
+        const selected = sessionStorage.getItem(livingReturn);
+        if (['2','3','4'].includes(selected)) { living = true; minimum = Number(selected); }
+        else if (selected !== 'no') proof = null;
+        if (proof) setSpeed(sessionStorage.getItem(speedReturn));
+      } catch { proof = null; }
     }
     dropReturn();
-    if (proof) return startQuickCapture(proof, living);
+    if (proof) return startQuickCapture(proof, living, minimum);
     showQuick(result ? 'Sign-in cancelled or expired. The camera stayed off. Try again when ready.' : '');
   }
   let reviewURL, reviewFile, reviewRoute;
@@ -314,10 +440,10 @@
     const status = card.querySelector('.copyStatus');
     const manual = card.querySelector('.manualCopy');
     const names = route.map((n,i) => choices[i][n]);
-    card.querySelector('.passRoute').textContent = names.slice(0,2).join(' → ') + ' → ?';
-    card.querySelector('.passHint').textContent = names.length === 1
-      ? 'Give a friend the next two choices.'
-      : 'Give a friend the last choice.';
+    const inviteRoute = names.slice(0,2).join(' → ') + ' → ?';
+    card.querySelector('.passRoute').textContent = links.story ? names.join(' → ') : inviteRoute;
+    card.querySelector('.passHint').textContent = links.story ? 'Pass the ending to let a friend choose again.' :
+      names.length === 1 ? 'Give a friend the next two choices.' : 'Give a friend the last choice.';
     invite.textContent = names.length === 1 ? 'Copy invite' : 'Pass the ending';
     story.hidden = !links.story;
     async function copy(url, message) {
@@ -339,29 +465,37 @@
         invite.disabled = story.disabled = false;
       }
     }
-    invite.onclick = () => copy(links.invite, 'Invite link copied. Your friend can finish online.');
-    if (links.story) story.onclick = () => copy(links.story, 'Story link copied · ' + names.join(' → '));
+    let showQR;
+    invite.onclick = () => {
+      showQR?.(false);
+      return copy(links.invite, 'Invite link copied. Your friend can finish online.');
+    };
+    if (links.story) story.onclick = () => {
+      showQR?.(true);
+      return copy(links.story, 'Story link copied · ' + names.join(' → '));
+    };
     if (typeof window.renderStoryQR === 'function') {
       const qr = card.querySelector('.passQR');
       const canvas = qr.querySelector('canvas');
       const toggle = qr.querySelector('.qrMode');
       const routeLabel = qr.querySelector('.qrRoute');
       const prompt = qr.querySelector('.qrPrompt');
-      let full = false;
-      function drawQR() {
+      let full;
+      showQR = (useFullStory) => {
+        full = !!(useFullStory && links.story);
         try {
           const url = full ? links.story : links.invite;
           window.renderStoryQR(canvas, url);
           prompt.textContent = full ? 'Read the whole comic' : 'Finish this comic';
-          routeLabel.textContent = full ? names.join(' → ') : names.slice(0,2).join(' → ') + ' → ?';
+          routeLabel.textContent = full ? names.join(' → ') : inviteRoute;
           canvas.setAttribute('aria-label', 'QR code · ' + prompt.textContent + ' · ' + routeLabel.textContent);
           toggle.textContent = full ? 'Show invite QR' : 'Show full story QR';
           qr.hidden = false;
         } catch { qr.hidden = true; } // Link copying works without QR support.
-      }
+      };
       toggle.hidden = !links.story;
-      toggle.onclick = () => { full = !full; drawQR(); };
-      drawQR();
+      toggle.onclick = () => showQR(!full);
+      showQR(!!links.story);
       qr.open = host.id === 'passContent';
       qr.ontoggle = () => {
         if (qr.open && host.id === 'takePass') qr.scrollIntoView({ block: 'nearest' });
@@ -440,6 +574,8 @@
   const active = () => !live?.auto && !dialogOpen() && !document.hidden && !locked && (!live || ready);
   const key = (e) => e.target.closest('button,input,summary,select,a');
   const speed = () => Number($('speed').value);
+  const nextRow = () => live?.guide && votes.length < 3
+    ? BlinkTiming.nextGuided(votes.length, focus) : (focus + 1) % buttons.length;
   const say = (t) => {
     $('reader').textContent = t;
   };
@@ -468,8 +604,10 @@
     read: () => ({
       live: !!live,
       living: !!live?.living,
+      inputs: live?.inputs ?? 4,
+      efficient: !!(live?.guide && live.living),
       still: !!live?.still,
-      pose: live?.pose,
+      pose: recordedPose(),
       ready,
       samples,
       blinks,
@@ -506,7 +644,9 @@
     const rec = recorder.isRecording() || !!live?.auto,
       held = armedAt !== null;
     document.body.classList.toggle('live', !!live);
-    document.body.classList.toggle('coaching', !!live && quickMode);
+    document.body.classList.toggle('coaching', !!live?.guide);
+    $('preflight').hidden = !preflight();
+    document.body.classList.toggle('checkingInputs',preflight());
     updateCoach(performance.now());
     $('camera').classList.toggle('active', !!live);
     $('camera').disabled = !live && recorder.isFinalizing();
@@ -627,7 +767,7 @@
     opts.replaceChildren(...buttons);
     // Quick takes offer Balloon, A flower and The whale first. The scan still
     // visits every choice. Only a real pair event can commit a recording choice.
-    move(live?.guide && n < 3 ? [1, 1, 0][n] : 0);
+    move(live?.guide && n < 3 ? BlinkTiming.nextGuided(n) : 0);
     say(prompts[n] + ' ' + labels()[focus]);
   }
   function restart() {
@@ -664,6 +804,7 @@
       endLive('Camera stopped. Continue manually.');
       return;
     }
+    if (live?.guide) live.undone = i === 3;
     if (votes.length === 3) {
       if (i === 0) {
         save();
@@ -720,7 +861,10 @@
     c.stroke();
   }
   function invalidate(t) {
-    if (live?.auto) live.warm = null;
+    if (live?.auto) {
+      live.warm = null;
+      if (ready) live.check?.lostView();
+    }
     recorder.invalidate();
     ready = false;
     if (live?.living) {
@@ -734,14 +878,31 @@
     $('bit').textContent = '—';
     paint();
   }
+  function setBudget(id, ms) {
+    clearTimeout(id.waitTimer);
+    id.started = performance.now();
+    id.budget = ms;
+    id.waitTimer = setTimeout(() => {
+      if (live === id && id.auto) expireCheck();
+    }, ms);
+  }
+  function expireCheck() {
+    const now = performance.now(), fresh = ready && now - lastWall <= 1500;
+    const report = live.devicePending
+      ? '[CHECK-TIMEOUT] Device check timed out. Close other camera apps and check the connection to Presage. No clip started.'
+      : preflight()
+      ? live.check.report(fresh ? live.motion.frame(now) : null, fresh, live.still)
+      : 'No stable signal arrived in 90 seconds. Check permissions, lighting and camera access.';
+    endLive('Camera stopped.');
+    if (!document.hidden) showQuick(report);
+  }
   function event(msg) {
     const now = performance.now();
+    if (live?.auto && now - live.started >= live.budget) return expireCheck();
     if (msg.type === 'error') {
       const retry = live?.auto && !document.hidden;
       endLive(msg.message);
-      if (retry) showQuick(/authentication failed/i.test(msg.message)
-        ? 'Presage declined the key. If it is saved, forget it and connect again.'
-        : msg.message + ' Check your camera and account before trying again.');
+      if (retry) showQuick(msg.message);
       return;
     }
     if (msg.type === 'remembered') {
@@ -755,11 +916,53 @@
       live.id = msg.id;
       return;
     }
+    if (msg.type === 'device') {
+      if (!preflight() || !live.devicePending) return;
+      const n = msg.inputs === undefined ? 4 : msg.inputs;
+      const next = msg.state === 'checking' && n === live.inputs - 1;
+      if (![2,3,4].includes(n) || n < live.minimum || (n !== live.inputs && !next) ||
+          !['checking','ready','inconclusive'].includes(msg.state)) {
+        const reason = '[CHECK-SELECTION] Input selection changed unexpectedly. Start a new session.';
+        endLive(reason);
+        if (!document.hidden) showQuick(reason);
+        return;
+      }
+      if (next) {
+        live.inputs = n;
+        live.check = new SignalCheck(n);
+        live.motion.reset();
+        live.seen.clear();
+        setBudget(live,60000);
+      }
+      if (msg.state !== 'checking') {
+        live.devicePending = false;
+        live.uncertain = msg.state === 'inconclusive';
+        signalMessage = n === 2 ? 'Face the camera in steady light.' : 'Keep your face, shoulders and upper chest in view.';
+        setBudget(live, 90000);
+      }
+      const notice = (n < 4 ? profileText(n) + ' ' : '') +
+        (live.uncertain ? 'Device check inconclusive. Checking live inputs now.' : '');
+      $('capacityNote').hidden = !notice;
+      setText('capacityNote',notice.trim());
+      paintMotion(now,true);
+      paint();
+      return;
+    }
+    if (live.devicePending) return; // no input until the readiness result
     if (msg.type === 'status') {
       if (!msg.ok) invalidate(msg.message);
       else if (!ready) {
         signalMessage = 'Face in view. Waiting for stable blink samples…';
         paint();
+      }
+      return;
+    }
+    if ((msg.type === 'check' || msg.type === 'rhythm') && !activeInput(msg.kind)) return;
+    if (msg.type === 'check') {
+      if (preflight()) live.check.note(msg);
+      if (live?.living && live.motion.reject(msg)) {
+        live.check?.resetHold();
+        recorder.pauseMotion();
       }
       return;
     }
@@ -782,6 +985,10 @@
       // or pre-recording pair can be carried into the recorded comic.
       live.warm ??= { since: now, samples: 0 };
       live.warm.samples++;
+      // The monitor may update while we wait, but only a real, open-eye
+      // sample can start recording. Never carry a warm-up pair forward.
+      if (live.living && !live.check.observe(now,live.motion.frame(now),
+          !document.hidden && !dialogOpen() && !live.still)) return;
       if (dialogOpen() || document.hidden || msg.closed || now - live.warm.since < 1000 ||
           live.warm.samples < 4) return;
       live.auto = false;
@@ -820,7 +1027,8 @@
     // Keep the cause visible after the async exporter posts its final notice.
     // Only fixed explanatory labels may be shown here, never raw callbacks.
     if (prior.guide && (recorder.isRecording() || recorder.isFinalizing())) {
-      if (reason.includes('page was hidden')) interrupted = 'The tab was hidden.';
+      if (/^\[(?:SDK-|STATUS-|CHECK-)/.test(reason)) interrupted = reason;
+      else if (reason.includes('page was hidden')) interrupted = 'The tab was hidden.';
       else if (/expired|timed out|connection to the local app/.test(reason)) interrupted = 'The local camera connection ended. Keep the launcher open.';
       else if (/low frame|busy apps/i.test(reason)) interrupted = 'Brighten the room and close other camera apps.';
       else if (/permission|camera access/i.test(reason)) interrupted = 'Check camera access and close other camera apps.';
@@ -832,13 +1040,16 @@
     recordStarted = false;
     clearTimeout(recordEnd);
     clearInterval(prior.lease);
+    clearTimeout(prior.waitTimer);
     if (prior.id) post('/stop', { id: prior.id }, { keepalive: true }).catch(() => {});
     prior.abort.abort();
     recorder.stop();
     prior.motion?.reset();
     prior.pose = null;
+    if (prior.guide && prior.living) { art.width = 1440; art.height = 960; }
     live = null;
     $('motionBar').hidden = true;
+    $('capacityNote').hidden = true;
     document.body.classList.remove('living');
     setRhythms(null);
     locked = false;
@@ -853,12 +1064,23 @@
     resetInput();
     render();
   }
-  async function begin(key, proof = '', living = false) {
+  async function begin(key, proof = '', living = false, minimum = 4) {
     if (live || offline || recorder.isFinalizing() || document.hidden || (!key && !proof)) return;
     const id = (live = { abort: new AbortController(), started: performance.now(), auto: !!proof, guide: !!proof });
     id.living = living === true;
+    id.inputs = 4;
+    id.minimum = [2,3,4].includes(minimum) ? minimum : 4;
+    $('capacityNote').hidden = true;
+    id.devicePending = id.auto && id.living;
+    if (id.auto) setBudget(id, id.devicePending ? 60000 : 90000);
+    if (id.devicePending) {
+      // Keep the guided preview compact. Recording and print stay independent.
+      art.width = 840;
+      art.height = 560;
+    }
     if (id.living) {
       id.motion = new LivingMotion();
+      if (id.auto) id.check = new SignalCheck();
       id.seen = new Set();
       id.still = $('reduce').checked;
       id.lastDraw = -Infinity;
@@ -870,7 +1092,8 @@
     interrupted = '';
     if (id.guide) window.scrollTo(0, 0);
     $('savedStatus').hidden = true;
-    signalMessage = living ? 'Show your face and chest. Blink choices work while rates are pending.' :
+    signalMessage = preflight() ? 'Allow camera access if prompted. Keep your face, shoulders and chest in view.' :
+      living ? 'Show your face and chest. Blink choices work while rates are pending.' :
       'Starting SmartSpectra. Allow camera access if asked.';
     note('');
     restart();
@@ -888,6 +1111,7 @@
     try {
       const body = proof ? { consent: true, proof, record: true } : { key, consent: true };
       body.living = id.living;
+      if (id.devicePending) body.minimum = id.minimum;
       let request = post('/capture', body, { signal: id.abort.signal });
       key = proof = body.key = body.proof = '';
       const response = await request;
@@ -937,6 +1161,7 @@
       entryVersion++;
       $('quickAgree').checked = $('remember').checked = $('quickLiving').checked = false;
       $('quickKey').value = '';
+      profileOptions();
       $('quickStart').disabled = true;
     }
     if (d.id === 'takeReview') clearReview();
@@ -1001,6 +1226,7 @@
     trace = [];
     drawTrace();
     restart();
+    if (live.guide) live.recordUntil = performance.now() + 120000;
     recorder.start();
     if (quickMode && live && !recorder.isRecording()) endLive('Recording unavailable. Use desktop Chrome or Edge.');
   }
@@ -1120,6 +1346,8 @@
     document.body.classList.toggle('still', $('reduce').checked);
     if (live?.living && $('reduce').checked) {
       live.still = true;
+      live.check?.resetHold();
+      recorder.pauseMotion();
       motionButton();
       paintMotion(performance.now(), true);
     }
@@ -1170,16 +1398,15 @@
   window.addEventListener('pagehide', hide);
   function tick(now) {
     if (quickMode && live) updateCoach(now);
-    if (live?.auto && now - live.started > 90000) {
-      endLive('Camera stopped.');
-      if (!document.hidden) showQuick('No stable signal arrived in 90 seconds. Check permissions, lighting and camera access.');
-    }
+    if (live?.auto && now - live.started >= live.budget) expireCheck();
     if (live && ready && now - lastWall > 1500)
       invalidate('Signal paused. Look toward the camera in steady light.');
     // rAF timestamps can predate a very recent streamed sample.
     if (live?.living) paintMotion(performance.now());
     if (active()) {
       const held = armedAt !== null;
+      // Give the next story its full dwell time after the switch cooldown.
+      if (live?.guide && sw.last < sw.lockUntil) scanAt = now;
       // BlinkSwitch expires live holds on source time. A delayed packet can
       // still contain an in-window second blink. The watchdog handles stalls.
       const degree = held && live
@@ -1189,7 +1416,7 @@
         if (held) {
           dropHold();
           paint();
-        } else if (!paused) move(focus + 1);
+        } else if (!paused) move(nextRow());
       } else if (!$('reduce').checked && !paused) {
         buttons[focus].querySelector('i').style.transform = 'scaleX(' + Math.max(0, 1 - degree) + ')';
       }
@@ -1211,7 +1438,6 @@
   art.addEventListener('contextrestored', () => draw(art, votes));
   render();
   if (quickMode) {
-    $('speed').value = '8000';
     setRange(170, 1500);
     const resumed = new URLSearchParams(location.search).get('result') === 'resume';
     if (!resumed) openQuickEntry();

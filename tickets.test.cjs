@@ -141,3 +141,22 @@ test('a guided grant binds the chosen signals across OAuth or local key use', as
     }
   }
 });
+
+test('a one-use grant binds the minimum across sign-in and never inherits it on the next visit', async () => {
+  for (const source of [localKey,undefined]) {
+    const {broker}=fixture(source);
+    for (const minimum of [null,1,5,'3',true,{},[3]]) {
+      assert.equal(await broker.start(origin,{...consent,living:true,minimum}),null);
+    }
+    assert.equal(await broker.start(origin,{...consent,minimum:2}),null);
+    for (const minimum of [2,3,4,undefined]) {
+      const selection={...consent,living:true,minimum};
+      const {proof}=await broker.start(origin,selection);
+      if (!source) assert.equal(broker.callback(callback()),'resume');
+      for(const other of [2,3,4,undefined,'3']) if (other !== minimum)
+        assert.equal(await broker.consume({...selection,proof,minimum:other}),undefined);
+      assert.equal(await broker.consume({...selection,proof}),localKey);
+      assert.equal(await broker.consume({...selection,proof}),undefined);
+    }
+  }
+});

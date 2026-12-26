@@ -10,13 +10,13 @@ node verify-film.cjs
 
 The source MP4 has no audio. From 5.000 s up to 22.072 s the film keeps the entire Windows picture track at its original pace. All **76 decoded frames** match the published MP4, including both tracking pauses. Maximum timestamp difference after removing the five-second offset was **0 ms**. The check compares decoded frames and times. It cannot establish device identity or measurement accuracy. OpenAI Sound generated the instrumental score added in editing.
 
-The later scenes use desktop and mobile browser screenshots of Blinkpress with illustrated device frames and touch markers. The mobile test used Chromium touch emulation at 390 × 844 CSS pixels. Starting at [Pip 22](https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/pip/22), a tap on The town produced [Pip 223](https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/pip/223), a 2880 × 1920 comic and a 1800 × 1200 postcard. The QR codes at 26.5 s and 47.8 s decoded in software to the original invitation. The illustrated views demonstrate two endings. No physical phone scan, second player or additional biometric measurement is claimed.
+The later scenes use desktop and mobile browser screenshots of Blinkpress with illustrated device frames and touch markers. The mobile test used Chromium touch emulation at 390 × 844 CSS pixels. Starting at [Pip 22](https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/pip/22), a tap chose the whale, Undo reopened the last choice and a tap on The town at 00:36 produced [Pip 223](https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/pip/223), a 2880 × 1920 comic and a 1800 × 1200 postcard. The QR codes at 26.5 s and 47.8 s decoded in software to the original invitation. The illustrated views demonstrate two endings. No physical phone scan, second player or additional biometric measurement is claimed.
 
 For offline viewing, keep Blinkpress-Film.html beside its MP4, JPG and VTT. Some browsers restrict file-based caption tracks. The [hosted player](https://blinkpress-studio.pairedravioli32.chatgpt.site/film/) includes captions and an English transcript.
 
 ## SmartSpectra webcam recording
 
-**[Step through the eight moments](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/)** · [English descriptions](Blinkpress-Paired.vtt) · [Guided recorder source](https://github.com/tqthinh12062005-cmd/Blinkpress/tree/33742c723626b1d0fcf18e75c6ceaa2d18840310)
+**[Step through the eight moments](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/)** · [English descriptions](Blinkpress-Paired.vtt) · [Original guided build](https://github.com/tqthinh12062005-cmd/Blinkpress/tree/33742c723626b1d0fcf18e75c6ceaa2d18840310)
 
 **[Play the MP4](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Paired.mp4)** · [Original WebM](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Paired.webm) · [Camera adapter](sensor.cjs) · [Pair logic](input.js) · [Recorder](recorder.js)
 
@@ -46,7 +46,7 @@ The times below are video presentation timestamps. The [switch](input.js) uses S
 
 **What happens to a half-finished choice?** The first pause clears blink three's pending hold. When the signal returns, blink four holds the flower again and blink five confirms it. The chart displays the incoming flags. The counter tracks accepted inputs, including a hold that was later cleared.
 
-**Why the ending passed.** The [recorder](recorder.js) compares each panel change with the actions of a second switch. It requires a live trace and new samples through at least one second of the finished story. The second pause first appears 2.437 seconds after the first complete frame. By then, the ending check had passed. A Paired result does not require uninterrupted tracking for the entire clip.
+**Why the ending passed then.** The [original recorder](https://github.com/tqthinh12062005-cmd/Blinkpress/blob/33742c723626b1d0fcf18e75c6ceaa2d18840310/recorder.js) compared panel changes with a second switch and looked for a higher sample count after one second. A count alone cannot establish continuous coverage. The current checks below require fresh samples on two clocks. The film alone cannot be regraded under these checks. The second pause first appears 2.437 seconds after the first complete frame. By then, the ending check had passed. A Paired result does not require uninterrupted tracking for the entire clip.
 
 This is one creator session. It does not independently establish the input device, cause of the pauses, detection accuracy or ease of use for other players. No independent user study has been conducted.
 
@@ -106,6 +106,41 @@ sha256sum Blinkpress-Partial.webm
 
 Expected SHA-256 for the original WebM is `46d692615dfa4466bb0d41fb721de2d7f827859fd8c4f3c37648cfc3d5a7e684`.
 
+## Current recorder
+
+The first panel is fixed. Three confirmed story answers draw the next three panels. **Balloon → A flower → The whale** is the first-highlight route in the Windows movie. That take demonstrates recovery and confirmation on one path. The alternate route and Undo below use deliberately generated inputs.
+
+| What to test | What the current build checks |
+| --- | --- |
+| [Scan order](scan.test.cjs) | All three story answers precede control buttons. At 3.2 seconds per option, the median scheduled wait across 27 routes is 9.6 seconds and the longest is 19.2 seconds. At 8 seconds per option the longest is 48 seconds. These calculations count skipped rows on the first pass only. They exclude reaction time, confirmations, rest, missed turns and signal loss. The two-minute recording cap includes the ending. |
+| [Alternate path](check-guided.py) | Select a 2-second scan. Wait for Night train and A letter. Skip all recipients. Confirm Undo, then choose A song and The town. Five pairs yield print 313, full link 313 and invitation 31. These are software inputs in the recorder UI. |
+| [Ending](recorder.js) | After the finished page is first drawn, at least four further samples must cover a second of SDK time. The local frame and last sample receipt must also reach a second after that frame. From the third choice through this check, an SDK or receipt gap over 500 ms or a stale last sample fails the take. A later pause after success leaves the original result intact. |
+| [Negative cases](input.test.cjs) | A single late increment, a frozen count, or samples with unsuitable timing cannot rescue a stale ending. The browser suite also tests a 640 ms source gap, a 1.02 s callback gap and a frozen trace. Each completed story remains 3/3 with a Partial recording. |
+| [Living Comics](motion.js) | The guide checks up to four inputs, downshifting only on a Limited result within the chosen minimum. A live run needs two seconds of joint availability before recording. Review labels **Together** for all four, **Trio** for blink, breathing rate and pulse, or **Duo** for blink and pulse. The length covers the longest uninterrupted stretch of recorded frames with those effects and a live trace. Signal loss, paused art or frame gaps over 500 ms break a stretch. Availability is separate from Paired status and cannot confirm accuracy. |
+
+A clean extraction passed 129 Node tests. The guided Chromium 141 suite passed 23 scenarios, including 9 temporary silent VP8 recordings at 1280 × 720. Six passed and three intentionally failed the ending check. No test clip is published. For the camera-free browser checks, install Python 3.10+, Playwright 1.45+ with Chromium and FFmpeg with ffprobe. Run these commands in the repository root. Set `CHROMIUM` to reuse a local executable.
+
+```sh
+python -m pip install "playwright>=1.45"
+python -m playwright install chromium
+python check-controls.py
+python check-guided.py alternate source_gap delivery_gap frozen
+python check-guided.py
+```
+
+[Desktop ZIP](Blinkpress-OneClick.zip) SHA-256 `3b265cfd13986c96752c61a5814e6dc6e9992df342c55bd6166409af31d0acb3`. Its studio files match the repository sources. The ZIP contains its own launchers and English instructions.
+
+## Camera-free evaluation
+
+Try this [unfinished page](https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/pip/22) without logging in. No one needs to supply camera footage, health information or a name. This is a repeatable task for reviewers. There are no independent participant results.
+
+1. Let one highlight pass. Press Space once and wait two seconds. The third choice should still be open. Confirm The forest by clicking it or pressing 2.
+2. Undo with Backspace. The first two choices should remain. Press 3. The town should receive the flower, and the page should read **Print 223**.
+3. Open **Share a postcard** and check that the full link ends in 223. Select **Pass the ending** and check that the link ends in 22. Open the invitation in another tab. The third answer should be blank.
+4. Repeat using a keyboard. After **Tune timing** and **Apply timing**, Enter should select the highlighted answer. In [Living Comics](https://blinkpress-studio.pairedravioli32.chatgpt.site/living/), disconnect motion inputs, then press Space twice about half a second apart to move the story forward.
+
+For a future study, obtain voluntary consent and let people stop at any time. Count completions without help, unintended choices, successful corrections and requests for help separately. Record which input method was used. Avoid identifiers and recordings. Report the sample size and any failed attempts. A functional test cannot measure how comfortable this is for a person using a switch.
+
 ## Software checks
 
 The automated checks ran separately on Linux x64 with Node 24 and SmartSpectra 3.5.0. They used no webcam, live account or participant.
@@ -114,28 +149,28 @@ The automated checks ran separately on Linux x64 with Node 24 and SmartSpectra 3
 | --- | --- |
 | Native library and SDK codec | Loaded the installed native binary and round-tripped a blink message. |
 | Device discovery | The SDK returned **0 cameras**. The strict check exited with code 2. No permission or account test was attempted. |
-| `npm test` | **81 passed, 0 failed** with controlled inputs. Four delayed observations from a period of invalid tracking produced zero choices. Three valid pairs in synthetic SDK messages produced three choices. |
+| `npm test` | **129 passed, 0 failed** with controlled inputs. Four delayed observations from a period of invalid tracking produced zero choices. Three valid pairs in synthetic SDK messages produced three choices. |
 | Local Chromium 141, synthetic events | A 940 ms source interval still paired when the browser received the edges more than 1.1 seconds apart. Enter and Space could not advance the story during recording. |
 | Local recorder, synthetic events | An earlier Chromium run produced a 10-frame early stop (Partial), a 74-frame 3/3 take with interrupted tracking (Partial) and a 76-frame 3/3 take with uninterrupted tracking (Paired). All three silent 720p WebM files decoded. They were deleted after the test. |
 | Local review | Both finished stories allowed a byte-identical second copy and a separate 2880 × 1920 comic PNG. The interrupted take kept its explanation and Partial filename. Retry returned to the consent screen. |
 
 A regression test simulates a pause 505 ms after the story finishes. Recovery cannot change the check result. The earlier three-choice Partial take was made with the [earlier guided build](https://github.com/tqthinh12062005-cmd/Blinkpress/tree/3a301aad61d5ba51b10421f6ee29e2560e8f351b). The current build separates story completion from video status in the review dialog.
 
-The cleanly extracted desktop ZIP loaded SmartSpectra on Linux x64, checked the native codec and passed all 81 software tests. The Windows recordings above came from separate sessions. The Paired take shows recovery during play and a later pause after the ending check. The automated tests do not certify the camera or the account.
+The cleanly extracted desktop ZIP loaded SmartSpectra on Linux x64, checked the native codec and passed all 129 software tests. The Windows recordings above came from separate sessions. The Paired take shows recovery during play and a later pause after the ending check. The automated tests do not certify the camera or the account.
 
-Nine additional Chromium scenarios used simulated authorization, a test credential store and synthetic input. They covered registration navigation, successful sign-in and recording, a return visit with a saved key, opting out of storage, missing stable samples, storage errors, denied authorization and a mismatched callback. No actual account was created, no real API key was retrieved and OS credential persistence was not verified.
+On an earlier build, nine additional Chromium scenarios used simulated authorization, a test credential store and synthetic input. They covered registration navigation, successful sign-in and recording, a return visit with a saved key, opting out of storage, missing stable samples, storage errors, denied authorization and a mismatched callback. No actual account was created, no real API key was retrieved and OS credential persistence was not verified.
 
 The browser checks ran separately from `npm test`. The public replay uses previously recorded eye-tracker events. A successful test, a replay or a Paired filename alone cannot verify SmartSpectra on a physical camera.
 
 ## Living Comics
 
-**Evidence boundary.** The [recorded Windows session](#smartspectra-webcam-recording) uses real blink input. [Living Comics online](https://blinkpress-studio.pairedravioli32.chatgpt.site/living/) is a generated control experiment. The current four-field desktop implementation has no physical-camera result yet. A Paired filename checks the blink interaction, irrespective of whether rates became available.
+**What has been measured.** The [recorded Windows session](#smartspectra-webcam-recording) uses real blink input. [Living Comics online](https://blinkpress-studio.pairedravioli32.chatgpt.site/living/) is a generated control experiment. The current four-field desktop implementation has no physical-camera result yet. A Paired filename checks the blink interaction, irrespective of whether rates became available.
 
 | Check | Result with controlled inputs |
 | --- | --- |
-| Fresh desktop ZIP, Linux x64, Node 24 | SmartSpectra 3.5.0 native library loaded. All four measurement fields survived protobuf encode and decode. No camera was opened. 81 tests passed. |
+| Fresh desktop ZIP, Linux x64, Node 24 | SmartSpectra 3.5.0 native library loaded. All four measurement fields survived protobuf encode and decode. No camera was opened. 129 tests passed. |
 | [Integration test](server.test.cjs) | A controlled camera adapter passed actual SDK protobuf messages through the local HTTP stream to the switch and motion code. 150 blink observations, 450 motion messages and three choices. A mismatched signal grant was rejected. |
-| Desktop browser, controlled input | Four silent 1280 × 720 VP8 clips decoded. With all channels present the three choices passed. With all motion channels absent the completed story still passed. Losing tracking 550 ms into the ending returned Partial. Blink-only mode ignored optional samples. Test clips were deleted. |
+| Earlier build, controlled browser input | Four silent 1280 × 720 VP8 clips decoded. With all channels present the three choices passed. With all motion channels absent the completed story still passed. Losing tracking 550 ms into the ending returned Partial. Blink-only mode ignored optional samples. Test clips were deleted. |
 | [Artwork checks](check-art.py) | 40 possible page states × three isolated motion channels. All 120 changes were visible in pixel comparisons. Neutral and invalid inputs preserved the stills. The 2880 × 1920 PNG for route 221 matched byte for byte before and after movement. |
 | [Preview checks](check-living.py) | Offline Chromium at 320, 390, 840, 1024 and 1320 px. Checked pause, reduced motion, slider changes, expiry, pair advancement, reset and playing with motion disconnected. |
 | [Walkthrough](Living-Comics-Preview.mp4) | 18 s, 288 silent H.264 frames at 1280 × 720. The script renders the interactive preview with scripted Space keys. No webcam or SDK processing. [Text descriptions](Living-Comics-Preview.vtt). |
@@ -269,7 +304,7 @@ Use Node 24 and run `npm ci --ignore-scripts`, `npm run doctor` and `npm test`. 
 
 ## Hardware acceptance checklist
 
-Use this procedure to evaluate a complete three-choice run with a consenting adult on an authorized computer. The latest Paired recording shows all three choices and passed the one-second ending check. The checklist below is for repeating the test on another device.
+Use this procedure to evaluate a complete three-choice run with a consenting adult on an authorized computer. The published Paired recording shows all three choices and passed the original ending check. The checklist below is for repeating the test on another device.
 
 ### Complete live recording
 

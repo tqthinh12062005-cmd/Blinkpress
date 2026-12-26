@@ -91,40 +91,130 @@ test('a compact range rejects the late edge of a default pair', () => {
 
 const { TakeCheck, reportTake } = require('./recorder.js');
 // No camera session, browser, media stream or credentials in these tests.
-function take() {
+function take(sourceOrigin = 0) {
   const check = new TakeCheck(BlinkSwitch, { minMs: 200, windowMs: 1050 });
   const state = {
     live: true, ready: true, samples: 0, blinks: 0, prints: 0, armed: false, finished: false,
   };
+  function update(t, received = t, closed = false) {
+    state.samples++;
+    check.sample(sourceOrigin + t, closed, state, received);
+  }
   function edge(t, confirm = false, undo = false) {
-    state.samples++;
-    check.sample(t - 25, false, state);
-    state.samples++;
+    update(t - 25);
     state.blinks++;
     state.armed = !confirm;
     if (confirm) state.prints += undo ? -1 : 1;
     state.finished = state.prints === 3;
-    check.sample(t, true, state);
+    update(t, t, true);
   }
   function pair(t, undo = false, paint = true) {
     edge(t);
     if (paint) check.frame(t, state, true);
     edge(t + 400, true, undo);
   }
-  return { check, state, edge, pair };
+  function finish(t) {
+    check.frame(t, state, true);
+    for (let i = 1; i <= 10; i++) {
+      update(t + i * 100);
+      check.frame(t + i * 100, state, true);
+    }
+  }
+  return { check, state, edge, pair, update, finish };
+}
+function ending(origin = 0) {
+  const run = take(origin);
+  [100, 1500, 2900].forEach(t => run.pair(t)); // third choice at 3300
+  run.check.frame(3400, run.state, true);
+  return run;
 }
 test('a take requires three paired panel changes and a sustained ending with trace', () => {
-  const { check, state, pair } = take();
-  [100, 1500, 2900].forEach((t) => pair(t));
-  check.frame(3400, state, true);
+  const { check, state, update } = ending();
+  for (const t of [3650, 3900, 4150, 4399]) update(t);
   check.frame(4399, state, true);
   assert.equal(check.complete, null);
   check.frame(4400, state, true);
-  assert.equal(check.complete, null);
-  state.samples++;
-  check.sample(4410, false, state);
+  assert.equal(check.complete, null); // latest observation received just before the end
+  update(4410);
   check.frame(4430, state, true);
-  assert.deepEqual(check.complete, { samples: 13, blinks: 6, prints: 3 });
+  assert.deepEqual(check.complete, { samples: 17, blinks: 6, prints: 3 });
+});
+test('a frozen trace or one new sample cannot pass on repeated ready frames', () => {
+  for (const n of [0, 1]) {
+    const { check, state, update } = ending();
+    if (n) update(3450);
+    for (let t = 3450; t <= 4400; t += 50) check.frame(t, state, true);
+    update(4450);
+    check.frame(4450, state, true);
+    const report = reportTake({ check, finalPrints: 3 }, true);
+    assert.equal(report.status, 'Partial');
+    assert.match(report.reason, /signal paused/);
+  }
+});
+test('a gap over 500 ms in source or arrival time is final, even between video frames', () => {
+  for (const delaySource of [true, false]) {
+    const { check, state, update } = ending();
+    for (const t of [3500, 3700, 3900, 4100, 4300, 4500, 4700]) {
+      const delayed = t === 3700 ? 4001 : t === 3900 ? 4050 : t;
+      update(delaySource ? delayed : t, delaySource ? t : delayed);
+    }
+    check.frame(4700, state, true);
+    assert.equal(check.failed, true);
+    assert.equal(check.complete, null);
+    assert.match(check.failureReason, /signal paused/);
+  }
+});
+test('a stalled first ending frame cannot reset the freshness window', () => {
+  for (const gap of ['sample', 'frame']) {
+    const { check, state, update, pair, finish } = take();
+    [100, 1500, 2900].forEach(t => pair(t));
+    if (gap === 'sample') update(3801);
+    finish(3850);
+    assert.equal(reportTake({ check, finalPrints: state.prints }, true).status, 'Partial');
+    assert.match(check.failureReason, /signal paused/);
+  }
+});
+test('SDK timestamps must advance by a second even if video and delivery time advance', () => {
+  const { check, state, update } = ending(1729999999999);
+  for (let i = 1; i <= 5; i++) update(3300 + 199 * i, 3400 + 200 * i);
+  check.frame(4400, state, true);
+  assert.equal(check.complete, null);
+  update(4300, 4410);
+  check.frame(4410, state, true);
+  assert.equal(check.complete.samples, 18);
+});
+test('a full second needs at least four new samples and a matching displayed count', () => {
+  for (const fakeCount of [true, false]) {
+    const { check, state, update } = ending();
+    for (const t of [3700, 4200, 4400]) update(t); // 500 ms is allowed
+    if (fakeCount) state.samples++;
+    check.frame(4400, state, true);
+    assert.equal(check.complete, null);
+    update(4500);
+    check.frame(4500, state, true);
+    if (fakeCount) {
+      assert.equal(check.failed, true);
+      assert.match(check.failureReason, /sample count/);
+    } else assert.equal(check.complete.samples, 16);
+  }
+});
+test('20 Hz batches with an independent source epoch pass at 6 and 10 fps before a later pause', () => {
+  for (const fps of [6, 10]) {
+    const { check, state, update } = ending(1760000000000);
+    let next = 3500;
+    for (let frame = 1; frame <= fps + 2; frame++) {
+      const now = 3400 + Math.round(frame * 1000 / fps);
+      while (next <= now) {
+        for (const offset of [150, 100, 50, 0]) update(next - offset, next);
+        next += 200;
+      }
+      check.frame(now, state, true);
+      if (now < 4500) assert.equal(check.complete, null);
+    }
+    assert.deepEqual(check.complete, { samples: 36, blinks: 6, prints: 3 });
+    check.invalidate();
+    assert.equal(reportTake({ check, finalPrints: 3 }, true).status, 'Paired');
+  }
 });
 test('an interrupted final frame cannot inherit success from a previous good frame', () => {
   for (const fault of ['pause', 'empty', 'invalidated']) {
@@ -136,13 +226,13 @@ test('an interrupted final frame cannot inherit success from a previous good fra
     if (fault === 'invalidated') check.invalidate();
     check.frame(3450, { ...state, ready: fault !== 'pause' }, fault !== 'empty');
     state.samples++;
-    check.sample(5400, false, state);
+    check.sample(5400, false, state, 5400);
     check.frame(5500, state, true);
     assert.equal(check.complete, null);
   }
 });
 test('a matched undo removes one choice and cannot count as a new panel', () => {
-  const { check, state, pair } = take();
+  const { check, pair, finish } = take();
   pair(100);
   pair(1500, true);
   pair(2900);
@@ -150,10 +240,7 @@ test('a matched undo removes one choice and cannot count as a new panel', () => 
   assert.equal(check.complete, null);
   pair(4300);
   pair(5700);
-  check.frame(6200, state, true);
-  state.samples++;
-  check.sample(7150, false, state);
-  check.frame(7500, state, true);
+  finish(6200);
   assert.equal(check.complete.prints, 3);
 });
 test('panel counts alone, duplicate samples and a held blink across a gap fail the take', () => {
@@ -161,8 +248,8 @@ test('panel counts alone, duplicate samples and a held blink across a gap fail t
     const { check, state, edge } = take();
     edge(100);
     if (fault === 'gap') check.invalidate();
-    if (fault === 'manual') check.sample(110, false, { ...state, prints: 1 });
-    if (fault === 'duplicate') check.sample(100, true, state);
+    if (fault === 'manual') check.sample(110, false, { ...state, prints: 1 }, 110);
+    if (fault === 'duplicate') check.sample(100, true, state, 100);
     edge(fault === 'early' ? 280 : 500, true);
     assert.equal(check.failed, true);
     const fake = { ...state, finished: true, prints: 3, samples: 300, blinks: 6 };
@@ -172,17 +259,14 @@ test('panel counts alone, duplicate samples and a held blink across a gap fail t
   }
 });
 test('after tracking loss a fresh baseline and three new pairs can finish a take', () => {
-  const { check, state, edge, pair } = take();
+  const { check, state, edge, pair, finish } = take();
   edge(100);
   check.invalidate();
   state.armed = false;
   pair(300);
   pair(1700);
   pair(3100);
-  check.frame(3600, state, true);
-  state.samples++;
-  check.sample(4680, false, state);
-  check.frame(4700, state, true);
+  finish(3600);
   assert.equal(check.complete.blinks, 7);
 });
 
@@ -193,7 +277,7 @@ test('a burst that skips a panel on the recording canvas cannot finish a take', 
   pair(2900);
   check.frame(3400, state, true);
   state.samples++;
-  check.sample(4500, false, state);
+  check.sample(4500, false, state, 4500);
   check.frame(4600, state, true);
   assert.equal(check.failed, true);
   assert.equal(check.complete, null);
@@ -205,7 +289,7 @@ test('3/3 and a signal pause 505 ms into the ending remain Partial after recover
   check.frame(3400, state, true);
   check.frame(3905, { ...state, ready: false }, false);
   state.samples++;
-  check.sample(5300, false, state);
+  check.sample(5300, false, state, 5300);
   check.frame(5400, state, true);
   const report = reportTake({ check, finalPrints: state.prints }, true);
   assert.equal(state.prints, 3);
@@ -227,12 +311,9 @@ test('an early stop does not imply a tracking fault', () => {
 });
 
 test('a checked ending still requires working encoding and first-frame playback', () => {
-  const { check, state, pair } = take();
+  const { check, pair, finish } = take();
   [100, 1500, 2900].forEach(t => pair(t));
-  check.frame(3400, state, true);
-  state.samples++;
-  check.sample(4400, false, state);
-  check.frame(4400, state, true);
+  finish(3400);
   const session = { check, finalPrints: 3 };
   assert.equal(reportTake(session, true).status, 'Paired');
   assert.equal(reportTake(session, false).status, 'Partial');

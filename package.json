@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node server.cjs",
-    "test": "node --test motion.test.cjs input.test.cjs sensor.test.cjs server.test.cjs connect.test.cjs tickets.test.cjs vault.test.cjs webm.test.cjs",
+    "test": "node --test motion.test.cjs input.test.cjs sensor.test.cjs server.test.cjs connect.test.cjs tickets.test.cjs vault.test.cjs webm.test.cjs scan.test.cjs",
     "doctor": "node doctor.cjs",
     "quick": "node server.cjs --open --quick"
   },

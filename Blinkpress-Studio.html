@@ -459,7 +459,7 @@ nav #filmlink:hover{text-decoration:underline}
 </figure>
 <div class="proof">
 <div class="thumbs" id="thumbs"></div>
-<div class="pagebuttons"><button id="undo" class="lite"><i data-icon="undo"></i><span data-t="Undo|Hoàn tác"></span></button><button id="reset" class="lite"><i data-icon="reset"></i><span data-t="Restart|Chơi lại"></span></button></div>
+<div class="pagebuttons"><button id="undo" class="lite" aria-keyshortcuts="Backspace"><i data-icon="undo"></i><span data-t="Undo|Hoàn tác"></span></button><button id="reset" class="lite"><i data-icon="reset"></i><span data-t="Restart|Chơi lại"></span></button></div>
 </div>
 <div id="mailRow">
  <a id="tryPass" href="#story/pip/22"><i data-icon="mail"></i><span data-t="Finish a story started with blinks|Vẽ tiếp truyện bắt đầu bằng chớp mắt"></span> →</a>
@@ -469,7 +469,7 @@ nav #filmlink:hover{text-decoration:underline}
 </div>
 <div class="right">
 <div class="meta"><span id="progress"></span><button id="pause" class="lite"></button></div>
-<h2 id="question"></h2>
+<h2 id="question" tabindex="-1"></h2>
 <div id="options"></div>
 <div class="padarea">
 <button id="pad"><i data-icon="blink"></i><b id="padname"></b><kbd>Space</kbd><span id="timer"></span></button>
@@ -2531,7 +2531,7 @@ function openPass(){
  const k=story,values=v.slice();
  if(!values.length)return;
  const full=values.length===3;
- openDialog(t('Pass the page','Chuyển truyện'),(full?
+ openDialog($('passText').textContent,(full?
   '<div id="shareKinds"><button id="invite">'+t('Pass the ending','Mời vẽ khung cuối')+'</button><button id="complete">'+t('Full comic','Cả truyện')+'</button></div>':'')+
   '<p id="shareIdea"></p><canvas id="card" role="img"></canvas><canvas id="bigQR" hidden role="img"></canvas><div id="qrTools"><p id="shareNames"></p><button class="lite" id="zoomQR" aria-controls="bigQR"></button></div>'+
   '<label for="letterLink">'+t('Story link','Liên kết truyện')+'</label><input id="letterLink" type="text" dir="ltr" readonly spellcheck="false">'+
@@ -2566,7 +2566,8 @@ function openPass(){
   $('invite').onclick=()=>mode(2);
   $('complete').onclick=()=>mode(3);
  }
- mode(full&&sharedStarts[k]?.length<3?3:Math.min(2,values.length));
+ // Share the visible story by default. Leaving the last panel open is an explicit choice.
+ mode(values.length);
  field.onclick=()=>field.select();
  $('copyPage').onclick=async()=>{
   const url=field.value;
@@ -2721,7 +2722,7 @@ function loop(stamp){
  }
 }
 pad.onclick=()=>{tap()};
-$('undo').onclick=()=>{if(v.length){v.pop();renderGame();$('undo').blur()}};
+$('undo').onclick=()=>{if(v.length){v.pop();renderGame();$('question').focus()}};
 $('reset').onclick=()=>{v.length=0;renderGame()};
 $('pause').onclick=()=>{paused=!paused;goTo(idx);pauseLabel()};
 function openDialog(title,markup){
@@ -2732,8 +2733,8 @@ function openDialog(title,markup){
 modal.onclose=()=>{modal.classList.remove('sharing');clearTimeout(timeoutId);$('content').replaceChildren();scanStart=now()};
 $('close').onclick=()=>modal.close();
 $('help').onclick=()=>openDialog(t('How to play','Cách chơi'),t(
- '<p>Pick Pip, Inky or Juniper. Each hero keeps a separate story while this tab is open.</p><ol><li>Choose a picture by clicking an option or pressing 1, 2 or 3.</li><li>To practice the blink rhythm, tap the red pad or press Space once to hold the highlighted option. Repeat within the chosen interval to select it. A single tap expires. Wait 0.8 seconds before starting a new pair.</li><li>Use the arrow keys to move and Enter to select. Undo or Backspace takes you back one panel.</li><li>After three choices, save your four-panel comic as a PNG.</li></ol><p>Use <b>Pass the page</b> after any choice. Copy the story link or save a QR postcard. A friend can open it to finish the comic on another device. Anyone with the link can see those choices.</p><p>Try <b>Tune timing</b> for a personal pace. In <b>Replay lab</b>, explore what the same ten recorded blinks do at different settings.</p>',
- '<p>Chọn Pip, Inky hoặc Juniper. Mỗi nhân vật giữ một câu chuyện riêng trong thẻ đang mở.</p><ol><li>Nhấn vào một lựa chọn hoặc dùng phím 1, 2, 3.</li><li>Chạm nút đỏ hoặc nhấn phím cách để giữ mục đang sáng. Lặp lại trong khoảng đã đặt để chọn. Chạm một lần rồi chờ để hủy. Chờ 0,8 giây trước cặp tiếp theo.</li><li>Dùng phím mũi tên để di chuyển và Enter để chọn. Hoàn tác hoặc Backspace để về khung trước.</li><li>Sau ba lượt chọn, lưu truyện bốn khung dạng PNG.</li></ol><p>Sau mỗi lượt, bấm <b>Chuyển truyện</b> rồi chép liên kết hoặc lưu bưu thiếp QR. Ai có liên kết cũng có thể mở và vẽ tiếp.</p><p>Dùng <b>Chỉnh nhịp</b> để tìm tốc độ phù hợp. Mục <b>Phát lại</b> cho phép bạn thử các ngưỡng khác nhau trên cùng 10 lần chớp mắt đã ghi.</p>'));
+ '<p>Pick Pip, Inky or Juniper. Each hero keeps a separate story while this tab is open.</p><ol><li>Choose a picture by clicking an option or pressing 1, 2 or 3.</li><li>To practice the blink rhythm, tap the red pad or press Space once to hold the highlighted option. Repeat within the chosen interval to select it. A single tap expires. Wait 0.8 seconds before starting a new pair.</li><li>Wait for a different option or use the arrow keys. Enter selects the highlight. Undo or Backspace takes you back one panel.</li><li>After three choices, save your four-panel comic as a PNG.</li></ol><p>Use <b>Pass the page</b> to send an unfinished comic. After three choices, <b>Share a postcard</b> sends the full comic by default. Choose <b>Pass the ending</b> to let a friend draw the last panel. Anyone with the link or QR code can see the choices you share.</p><p>Try <b>Tune timing</b> for a personal pace. In <b>Replay lab</b>, explore what the same ten recorded blinks do at different settings.</p>',
+ '<p>Chọn Pip, Inky hoặc Juniper. Mỗi nhân vật giữ một câu chuyện riêng trong thẻ đang mở.</p><ol><li>Nhấn vào một lựa chọn hoặc dùng phím 1, 2, 3.</li><li>Chạm nút đỏ hoặc nhấn phím cách để giữ mục đang sáng. Lặp lại trong khoảng đã đặt để chọn. Chạm một lần rồi chờ để hủy. Chờ 0,8 giây trước cặp tiếp theo.</li><li>Chờ đến lựa chọn khác hoặc dùng phím mũi tên. Nhấn Enter để chọn. Hoàn tác hoặc Backspace để về khung trước.</li><li>Sau ba lượt chọn, lưu truyện bốn khung dạng PNG.</li></ol><p>Dùng <b>Chuyển truyện</b> để chia sẻ truyện đang vẽ. Sau ba lựa chọn, <b>Gửi bưu thiếp</b> mặc định gửi cả truyện. Chọn <b>Mời vẽ khung cuối</b> để bạn bè vẽ tiếp. Ai có liên kết hoặc mã QR cũng xem được những lựa chọn bạn chia sẻ.</p><p>Dùng <b>Chỉnh nhịp</b> để tìm tốc độ phù hợp. Mục <b>Phát lại</b> cho phép bạn thử các ngưỡng khác nhau trên cùng 10 lần chớp mắt đã ghi.</p>'));
 document.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.repeat&&[' ','Enter','1','2','3'].includes(e.key)){e.preventDefault();return}
@@ -2814,7 +2815,10 @@ $('tune').onclick=()=>{
  $('restore').onclick=()=>{$('low').value=170;$('high').value=1050;$('cycle').value=3200;$('speak').checked=false;$('still').checked=motion.matches;reset()};
  $('apply').onclick=()=>{
   minGap=+$('low').value;maxGap=+$('high').value;scan=+$('cycle').value;speak=$('speak').checked;still=$('still').checked;
-  modal.close();renderGame();showNotice(t('Applied ','Đã áp dụng ')+minGap+'–'+maxGap+' ms',1800)
+  modal.close();renderGame();
+  // Move away from the dialog's opener so Enter and Space return to play.
+  $('question').focus();
+  showNotice(t('Applied ','Đã áp dụng ')+minGap+'–'+maxGap+t(' ms. Enter selects. Space holds.',' ms. Enter để chọn. Phím cách để giữ.'),2200)
  };
  reset();$('meter').focus({preventScroll:true});
 };

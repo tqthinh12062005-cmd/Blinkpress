@@ -31,7 +31,7 @@ process.on('unhandledRejection', failure);
 process.on('message', async (msg) => {
   if (msg.type === 'stop') return shutdown();
   if (msg.type !== 'start' || ending || sensor) return;
-  sensor = createSensor({ apiKey: msg.key, living: msg.living === true, emit: send });
+  sensor = createSensor({ apiKey: msg.key, living: msg.living === true, precheck: msg.precheck === true, minimum: msg.minimum, emit: send });
   msg.key = '';
   await sensor.start();
 });

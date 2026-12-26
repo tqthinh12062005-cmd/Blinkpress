@@ -227,7 +227,26 @@ test('the local bridge requires explicit motion consent and strips unrequested f
   assert.deepEqual(await second.readRest(), [rhythm]);
 });
 
-test('a guided grant carries simulated SDK packets to the blink switch and all three motion channels', async (t) => {
+test('the bridge forwards only known motion verdicts with consent, discarding all extra fields', async (t) => {
+  const { capture, expect } = await studio(t);
+  const states = ['clock', 'late', 'view', 'unstable', 'weak', 'invalid', 'accepted'];
+  const valid = states.map((state, i) =>
+    ({ type: 'check', kind: ['breath', 'rate', 'pulse'][i % 3], state }));
+  for (const living of [false, true]) {
+    const { worker, id, readRest } = await capture({ living });
+    for (const event of valid)
+      worker.emit('message', { ...event, key, message: key, value: 72, at: 1500 });
+    for (const edit of [
+      { kind: 'extra' }, { kind: '__proto__' }, { kind: ['pulse'] },
+      { state: 'unverified' }, { state: key }, { state: ['accepted'] }, { state: null },
+    ]) worker.emit('message', { ...valid[0], ...edit });
+    await expect('/stop', 200, { id });
+    assert.deepEqual(await readRest(), living ? valid : []);
+    worker.close();
+  }
+});
+
+for (const capacity of ['ready','inconclusive']) test('a guided grant with ' + capacity + ' capacity carries real codec test packets into four channels', async (t) => {
   const sdk = require('@smartspectra/node-sdk');
   const { Metrics } = require('@smartspectra/node-sdk/messages');
   const { createSensor } = require('./sensor.cjs');
@@ -238,17 +257,19 @@ test('a guided grant carries simulated SDK packets to the blink switch and all t
   const { proof } = JSON.parse((await expect('/quick/start', 200, approval)).text);
   await expect('/capture', 401, { ...approval, proof, living: false });
   const { id, worker, readRest } = await capture({ ...approval, key: undefined, proof });
-  const { key: apiKey, living } = worker.messages[0];
+  const { key: apiKey, living, precheck } = worker.messages[0];
+  assert.equal(precheck, true);
   assert.equal(living, true);
   const camera = new EventEmitter();
   class Camera {
     on(...args) { camera.on(...args); }
     useCamera() {}
+    async checkDeviceReadiness() { return {verdict:capacity,reason:'Insufficient evidence. '+key}; }
     start() {}
     async stopAsync() {}
     async destroy() {}
   }
-  const sensor = createSensor({ apiKey, living, emit: event => worker.emit('message', event) },
+  const sensor = createSensor({ apiKey, living, precheck, emit: event => worker.emit('message', event) },
     () => ({ ...sdk, SmartSpectraSDK: Camera }));
   t.after(() => sensor.stop());
   const epoch = 1_800_000_000_000_000;
@@ -272,7 +293,10 @@ test('a guided grant carries simulated SDK packets to the blink switch and all t
   const motion = new LivingMotion(), sw = new BlinkSwitch();
   const ranges = { breath: [], glow: [], drift: [] };
   let samples = 0, rhythms = 0, choices = 0;
-  for (const event of await events) {
+  const output = await events;
+  assert.deepEqual(output.slice(0,2), [{type:'device',state:'checking'},{type:'device',state:capacity}]);
+  assert.ok(!JSON.stringify(output).includes(key));
+  for (const event of output) {
     if (event.type === 'sample') {
       samples++;
       if (sw.accept(event.at, event.closed) === 'choose') choices++;
@@ -287,4 +311,45 @@ test('a guided grant carries simulated SDK packets to the blink switch and all t
   for (const values of Object.values(ranges)) assert.ok(Math.max(...values) - Math.min(...values) > 0.9);
   assert.deepEqual(motion.frame(epoch / 1000 + 15000),
     { pulse: null, rate: null, glow: null, breath: null, drift: null });
+});
+
+for (const minimum of [2,3]) test('the bridge enforces ' + minimum + ' inputs from consent to the delivered stream', async t=>{
+  const {capture,expect}=await studio(t,{quick:true,configuredKey:key});
+  const approval={consent:true,adult:true,record:true,living:true,minimum};
+  const {proof}=JSON.parse((await expect('/quick/start',200,approval)).text);
+  await expect('/capture',401,{...approval,proof,minimum:4});
+  const {worker,id,readRest}=await capture({...approval,proof,key:undefined});
+  assert.equal(worker.messages[0].minimum,minimum);
+  const post = evt=>worker.emit('message',{...evt,untrusted:key});
+  post({type:'device',state:'checking'});
+  post({type:'sample',closed:true,at:123}); // no preflight samples
+  post({type:'rhythm',kind:'pulse',at:123,value:100});
+  for(let n=3;n>=minimum;n--) post({type:'device',state:'checking',inputs:n});
+  post({type:'device',state:'ready',inputs:minimum});
+  for(const kind of ['breath','rate','pulse']) {
+    post({type:'check',kind,state:'accepted'});
+    post({type:'rhythm',kind,at:1000,value:1});
+  }
+  await expect('/stop',200,{id});
+  const records=await readRest();
+  assert.deepEqual(records.filter(x=>x.kind).map(x=>x.kind),
+    minimum===3 ? ['rate','rate','pulse','pulse'] : ['pulse','pulse']);
+  assert.equal(records.filter(x=>x.type==='sample').length,0);
+  assert.equal(records.filter(x=>x.type==='device').length,6-minimum);
+  assert.ok(!JSON.stringify(records).includes(key));
+});
+test('a missing tier check or unauthorized device change stops the worker before any measurement',async t=>{
+  const {capture,expect}=await studio(t,{quick:true,configuredKey:key});
+  for(const [minimum,state,inputs] of [[4,'checking',3],[3,'ready',3],[2,'checking',2],[3,'checking','3']]) {
+    const approval={consent:true,adult:true,record:true,living:true,minimum};
+    const {proof}=JSON.parse((await expect('/quick/start',200,approval)).text);
+    const {worker,readRest}=await capture({...approval,proof,key:undefined});
+    worker.emit('message',{type:'device',state,inputs});
+    worker.emit('message',{type:'sample',closed:false,at:1100});
+    const events=await readRest();
+    assert.equal(events.length,1);
+    assert.match(events[0].message,/CHECK-SELECTION/);
+    assert.equal(worker.messages.at(-1).type,'stop');
+    worker.close();
+  }
 });

@@ -8,6 +8,8 @@ const pages = new Map(
   ['index.html', 'style.css', 'input.js', 'timing.js', 'art.js', 'motion.js', 'webm.js', 'recorder.js', 'app.js'].map((f) => ['/' + f, f]),
 );
 pages.set('/', 'index.html');
+const checkKinds = new Set(['breath', 'rate', 'pulse']);
+const checkStates = new Set(['clock', 'late', 'view', 'unstable', 'weak', 'invalid', 'accepted']);
 function launchWorker() {
   return fork(path.join(__dirname, 'worker.cjs'), [], {
     stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
@@ -99,6 +101,13 @@ function createServer(openWorker = launchWorker, options = {}) {
     if (body?.living !== undefined && typeof body.living !== 'boolean')
       return end(400, 'Choose a signal mode and consent again.');
     const living = body?.living === true;
+    // Guided sessions ask the native SDK to check the consented
+    // configuration. The untrusted browser cannot request a separate probe.
+    const precheck = !!(living && broker && body?.proof && body.record === true);
+    if (body?.minimum !== undefined && (!precheck || ![2,3,4].includes(body.minimum)))
+      return end(400, 'Select your minimum inputs in guided setup.');
+    const minimum = body?.minimum ?? 4;
+    let inputs = 4, assessing = precheck;
     let requestedSave = false;
     if (broker && body?.proof) {
       if (active) return end(409, 'Stop the active camera session first.');
@@ -125,8 +134,11 @@ function createServer(openWorker = launchWorker, options = {}) {
       if (res.destroyed || res.writableEnded || slot.stopping) return;
       if (!res.write(JSON.stringify(event) + '\n')) stop();
     }
+    // One minute per separately authorized workload. Only the first
+    // successful configuration may enter a single live measurement.
+    const lifetimeMs = 300000 + (4 - minimum) * 60000;
     const check = setInterval(() => {
-      if (Date.now() - slot.ping > 8000 || Date.now() - now > 300000) {
+      if (Date.now() - slot.ping > 8000 || Date.now() - now > lifetimeMs) {
         write({
           type: 'error',
           message: 'Camera session timed out. Start again to give fresh consent.',
@@ -147,8 +159,24 @@ function createServer(openWorker = launchWorker, options = {}) {
     }
     res.on('close', stop);
     child.on('message', (message) => {
-      if (!message) return;
+      if (!message || slot.stopping) return;
       const { type, closed, at, ok } = message;
+      if (type === 'device' && precheck) {
+        const n = message.inputs === undefined ? 4 : message.inputs;
+        const next = message.state === 'checking' && n === inputs - 1;
+        if (!assessing || ![2,3,4].includes(n) || n < minimum ||
+            (n !== inputs && !next) ||
+            !['checking','ready','inconclusive'].includes(message.state)) {
+          write({type:'error',message:'[CHECK-SELECTION] Input selection changed unexpectedly. Start a new session.'});
+          return stop();
+        }
+        inputs = n;
+        if (message.state !== 'checking') assessing = false;
+        return write({type, state:message.state, ...(n < 4 ? {inputs:n} : {})});
+      }
+      if (assessing && type !== 'error') return;
+      if ((type === 'check' || type === 'rhythm') &&
+          ((inputs < 4 && message.kind === 'breath') || (inputs < 3 && message.kind === 'rate'))) return;
       if (type === 'sample' && typeof closed === 'boolean' && Number.isFinite(at)) {
         if (awaitingSample && !slot.stopping && !res.destroyed && !res.writableEnded) {
           const saving = memory.save(awaitingSample);
@@ -156,6 +184,9 @@ function createServer(openWorker = launchWorker, options = {}) {
           saving.then((saved) => write({ type: 'remembered', saved }));
         }
         write({ type, closed, at });
+      } else if (type === 'check' && living) {
+        const { kind, state } = message;
+        if (checkKinds.has(kind) && checkStates.has(state)) write({ type, kind, state });
       } else if (type === 'rhythm' && living && Number.isFinite(at) && at > 0) {
         // Only forward the minimum animation fields. A rhythm packet can
         // neither unlock remembered credentials nor become a choice.
@@ -186,7 +217,7 @@ function createServer(openWorker = launchWorker, options = {}) {
       if (active === slot) active = null;
     });
     write({ type: 'session', id: slot.id });
-    child.send({ type: 'start', key: body.key.trim(), ...(living ? { living: true } : {}) }, (err) => {
+    child.send({ type: 'start', key: body.key.trim(), ...(living ? { living: true } : {}), ...(precheck ? { precheck: true, minimum } : {}) }, (err) => {
       if (err) stop();
     });
     body.key = '';
