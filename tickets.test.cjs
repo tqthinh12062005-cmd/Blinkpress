@@ -123,3 +123,21 @@ test('local HTTP rejects a foreign origin, strips callback codes and suppresses 
   assert.deepEqual(calls, ['begin', 'finish', 'close']);
   assert.equal(workers, 0);
 });
+
+test('a guided grant binds the chosen signals across OAuth or local key use', async () => {
+  for (const source of [localKey, undefined]) {
+    const { broker } = fixture(source);
+    for (const value of ['true', 1, null]) {
+      assert.equal(await broker.start(origin, { ...consent, living: value }), null);
+    }
+    for (const living of [undefined, true]) {
+      const { proof } = await broker.start(origin, { ...consent, living });
+      if (!source) assert.equal(broker.callback(callback()), 'resume');
+      const body = { ...consent, proof, living };
+      assert.equal(await broker.consume({ ...body, living: !living }), undefined);
+      assert.equal(await broker.consume({ ...body, living: 'true' }), undefined);
+      assert.equal(await broker.consume(body), localKey);
+      assert.equal(await broker.consume(body), undefined);
+    }
+  }
+});

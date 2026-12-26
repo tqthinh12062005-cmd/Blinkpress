@@ -100,18 +100,48 @@ The automated checks ran separately on Linux x64 with Node 24 and SmartSpectra 3
 | --- | --- |
 | Native library and SDK codec | Loaded the installed native binary and round-tripped a blink message. |
 | Device discovery | The SDK returned **0 cameras**. The strict check exited with code 2. No permission or account test was attempted. |
-| `npm test` | **68 passed, 0 failed** with controlled inputs. Four delayed observations from a period of invalid tracking produced zero choices. Three valid pairs in synthetic SDK messages produced three choices. |
+| `npm test` | **81 passed, 0 failed** with controlled inputs. Four delayed observations from a period of invalid tracking produced zero choices. Three valid pairs in synthetic SDK messages produced three choices. |
 | Local Chromium 141, synthetic events | A 940 ms source interval still paired when the browser received the edges more than 1.1 seconds apart. Enter and Space could not advance the story during recording. |
 | Local recorder, synthetic events | An earlier Chromium run produced a 10-frame early stop (Partial), a 74-frame 3/3 take with interrupted tracking (Partial) and a 76-frame 3/3 take with uninterrupted tracking (Paired). All three silent 720p WebM files decoded. They were deleted after the test. |
 | Local review | Both finished stories allowed a byte-identical second copy and a separate 2880 × 1920 comic PNG. The interrupted take kept its explanation and Partial filename. Retry returned to the consent screen. |
 
 A regression test simulates a pause 505 ms after the story finishes. Recovery cannot change the check result. The earlier three-choice Partial take was made with the [earlier guided build](https://github.com/tqthinh12062005-cmd/Blinkpress/tree/3a301aad61d5ba51b10421f6ee29e2560e8f351b). The current build separates story completion from video status in the review dialog.
 
-The cleanly extracted desktop ZIP loaded SmartSpectra on Linux x64, checked the native codec and passed all 68 software tests. The Windows recordings above came from separate sessions. The Paired take shows recovery during play and a later pause after the ending check. The automated tests do not certify the camera or the account.
+The cleanly extracted desktop ZIP loaded SmartSpectra on Linux x64, checked the native codec and passed all 81 software tests. The Windows recordings above came from separate sessions. The Paired take shows recovery during play and a later pause after the ending check. The automated tests do not certify the camera or the account.
 
 Nine additional Chromium scenarios used simulated authorization, a test credential store and synthetic input. They covered registration navigation, successful sign-in and recording, a return visit with a saved key, opting out of storage, missing stable samples, storage errors, denied authorization and a mismatched callback. No actual account was created, no real API key was retrieved and OS credential persistence was not verified.
 
 The browser checks ran separately from `npm test`. The public replay uses previously recorded eye-tracker events. A successful test, a replay or a Paired filename alone cannot verify SmartSpectra on a physical camera.
+
+## Living Comics
+
+**Evidence boundary.** The [recorded Windows session](#smartspectra-webcam-recording) uses real blink input. [Living Comics online](https://blinkpress-studio.pairedravioli32.chatgpt.site/living/) is a generated control experiment. The current four-field desktop implementation has no physical-camera result yet. A Paired filename checks the blink interaction, irrespective of whether rates became available.
+
+| Check | Result with controlled inputs |
+| --- | --- |
+| Fresh desktop ZIP, Linux x64, Node 24 | SmartSpectra 3.5.0 native library loaded. All four measurement fields survived protobuf encode and decode. No camera was opened. 81 tests passed. |
+| [Integration test](server.test.cjs) | A controlled camera adapter passed actual SDK protobuf messages through the local HTTP stream to the switch and motion code. 150 blink observations, 450 motion messages and three choices. A mismatched signal grant was rejected. |
+| Desktop browser, controlled input | Four silent 1280 × 720 VP8 clips decoded. With all channels present the three choices passed. With all motion channels absent the completed story still passed. Losing tracking 550 ms into the ending returned Partial. Blink-only mode ignored optional samples. Test clips were deleted. |
+| [Artwork checks](check-art.py) | 40 possible page states × three isolated motion channels. All 120 changes were visible in pixel comparisons. Neutral and invalid inputs preserved the stills. The 2880 × 1920 PNG for route 221 matched byte for byte before and after movement. |
+| [Preview checks](check-living.py) | Offline Chromium at 320, 390, 840, 1024 and 1320 px. Checked pause, reduced motion, slider changes, expiry, pair advancement, reset and playing with motion disconnected. |
+| [Walkthrough](Living-Comics-Preview.mp4) | 18 s, 288 silent H.264 frames at 1280 × 720. The script renders the interactive preview with scripted Space keys. No webcam or SDK processing. [Text descriptions](Living-Comics-Preview.vtt). |
+
+The adapter checks validation state, monotonic timestamps and stability. For rates it also requires SDK confidence of at least 45 for breathing and 40 for pulse, as described in the [SDK types](https://presagetech.com/docs/smartspectra-sdk/data-types). These gates do not measure accuracy. A packet-age guard filters delayed samples. The renderer discards chest motion after 1.5 seconds without an update and each rate after six seconds. These are application timing choices. [LivingMotion](motion.js) uses at most 480 recent chest samples over ten seconds and requires at least six spanning 800 ms before motion. Each rate advances a separate smooth oscillator, without estimates of beat or inhalation onset. The controls do not interpret health or intent.
+
+Run the desktop tests from the repository root with Node 24. Browser checks use Python 3.10+ and Playwright. The final optional command regenerates the simulated preview MP4 and poster in your checkout and requires FFmpeg with libx264.
+
+```sh
+npm ci --ignore-scripts
+npm run doctor
+npm test
+python -m pip install playwright
+python -m playwright install chromium
+python check-art.py
+python check-living.py
+python make-preview.py
+```
+
+**Physical check still needed.** Opt in after reviewing the data notice. Use a plan with access to all selected metrics. Check the chest, breathing rate and pulse indicators while blinking normally. Verify each effect, pause and resume the artwork, then complete the three choices. Check the motion summary separately from the Paired label and keep the clip private unless you choose to share. Repeat with the optional checkbox off. Avoid publishing rate values or any clip without the participant’s permission.
 
 ## Pass the page checks
 

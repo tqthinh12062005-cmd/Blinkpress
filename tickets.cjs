@@ -14,10 +14,12 @@ function tickets(connect, configuredKey, memory) {
   }
   async function start(origin, body) {
     if (body?.consent !== true || body?.record !== true || body?.adult !== true) return null;
+    if (body.living !== undefined && typeof body.living !== 'boolean') return null;
     if (pending?.busy) return null;
     clear();
     const proof = randomBytes(32).toString('base64url');
-    const p = pending = { proof, busy: true };
+    // Tie optional signals to this consent grant, never to a remembered key.
+    const p = pending = { proof, busy: true, living: body.living === true };
     p.timer = setTimeout(clear, 5 * 60 * 1000);
     p.timer.unref();
     try {
@@ -63,6 +65,8 @@ function tickets(connect, configuredKey, memory) {
   async function consume(body, onRemember) {
     const p = pending;
     if (!p || p.busy || body?.consent !== true || body?.record !== true ||
+        (body.living !== undefined && typeof body.living !== 'boolean') ||
+        p.living !== (body.living === true) ||
         !body.proof || p.proof !== body.proof || (!p.key && !p.code)) return;
     p.busy = true;
     try {

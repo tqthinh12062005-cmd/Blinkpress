@@ -1,6 +1,6 @@
 'use strict';
 
-// Real loopback HTTP, disposable port, fake worker. No SDK, API calls or device access.
+// Real loopback HTTP, disposable port, fake worker. No live SDK session or device access.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -28,13 +28,13 @@ class Stub extends EventEmitter {
   }
 }
 
-async function studio(t) {
+async function studio(t, options = {}) {
   const workers = [];
   const server = createServer(() => {
     const worker = new Stub();
     workers.push(worker);
     return worker;
-  });
+  }, options);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(async () => {
@@ -77,8 +77,8 @@ async function studio(t) {
     assert.ok(!text.includes(key) && !JSON.stringify(response.headers).includes(key));
     return { headers: response.headers, text };
   }
-  async function capture() {
-    const stream = await request('/capture', grant);
+  async function capture(options = {}) {
+    const stream = await request('/capture', { ...grant, ...options });
     assert.equal(stream.statusCode, 200);
     assert.match(stream.headers['content-type'], /^application\/x-ndjson/);
     assert.equal(stream.headers['cache-control'], 'no-store');
@@ -206,4 +206,85 @@ test('worker errors end the stream without echoing private exception details', a
   assert.equal(events.length, 1);
   assert.equal(events[0].type, 'error');
   assert.deepEqual(worker.messages.slice(1), [{ type: 'stop' }]);
+});
+
+test('the local bridge requires explicit motion consent and strips unrequested fields', async (t) => {
+  const { expect, capture, workers } = await studio(t);
+  for (const living of [1, null, 'true']) await expect('/capture', 400, { ...grant, living });
+  assert.equal(workers.length, 0);
+  const rhythm = { type: 'rhythm', kind: 'pulse', at: 1500, value: 72 };
+  const first = await capture();
+  first.worker.emit('message', rhythm);
+  await expect('/stop', 200, { id: first.id });
+  assert.deepEqual(await first.readRest(), []);
+  first.worker.close();
+  const second = await capture({ living: true });
+  assert.deepEqual(second.worker.messages, [{ type: 'start', key, living: true }]);
+  for (const edit of [
+    { kind: 'unknown' }, { value: Infinity }, { value: -1 }, { at: 0 }, { at: NaN }, { key },
+  ]) second.worker.emit('message', { ...rhythm, ...edit });
+  await expect('/stop', 200, { id: second.id });
+  assert.deepEqual(await second.readRest(), [rhythm]);
+});
+
+test('a guided grant carries simulated SDK packets to the blink switch and all three motion channels', async (t) => {
+  const sdk = require('@smartspectra/node-sdk');
+  const { Metrics } = require('@smartspectra/node-sdk/messages');
+  const { createSensor } = require('./sensor.cjs');
+  const { LivingMotion } = require('./motion.js');
+  const { BlinkSwitch } = require('./input.js');
+  const { capture, expect } = await studio(t, { quick: true, configuredKey: key });
+  const approval = { consent: true, adult: true, record: true, living: true };
+  const { proof } = JSON.parse((await expect('/quick/start', 200, approval)).text);
+  await expect('/capture', 401, { ...approval, proof, living: false });
+  const { id, worker, readRest } = await capture({ ...approval, key: undefined, proof });
+  const { key: apiKey, living } = worker.messages[0];
+  assert.equal(living, true);
+  const camera = new EventEmitter();
+  class Camera {
+    on(...args) { camera.on(...args); }
+    useCamera() {}
+    start() {}
+    async stopAsync() {}
+    async destroy() {}
+  }
+  const sensor = createSensor({ apiKey, living, emit: event => worker.emit('message', event) },
+    () => ({ ...sdk, SmartSpectraSDK: Camera }));
+  t.after(() => sensor.stop());
+  const epoch = 1_800_000_000_000_000;
+  await sensor.start();
+  camera.emit('validationStatus', sdk.ValidationCode.kOk, epoch, '');
+  const events = readRest();
+  // Generate controlled values at 20 Hz through the vendor's actual codec.
+  for (let i = 0; i < 150; i++) {
+    const timestamp = epoch + i * 50_000;
+    const m = value => ({ value, stable: true, timestamp, confidence: 80 });
+    const detected = [8, 18, 52, 62, 96, 106].includes(i);
+    const bytes = Metrics.encode({
+      breathing: { upperTrace: [m(Math.sin(i / 12))], rate: [m(15)] },
+      cardio: { pulseRate: [m(72)] },
+      face: { blinking: [{ stable: true, detected, timestamp }] },
+    }).finish();
+    camera.emit('metrics', bytes, timestamp);
+    if (i % 10 === 0) await new Promise(resolve => setImmediate(resolve));
+  }
+  await expect('/stop', 200, { id });
+  const motion = new LivingMotion(), sw = new BlinkSwitch();
+  const ranges = { breath: [], glow: [], drift: [] };
+  let samples = 0, rhythms = 0, choices = 0;
+  for (const event of await events) {
+    if (event.type === 'sample') {
+      samples++;
+      if (sw.accept(event.at, event.closed) === 'choose') choices++;
+    } else if (event.type === 'rhythm') {
+      rhythms++;
+      motion.push(event, event.at);
+      const frame = motion.frame(event.at);
+      for (const k of Object.keys(ranges)) if (frame[k] !== null) ranges[k].push(frame[k]);
+    }
+  }
+  assert.deepEqual([samples, rhythms, choices], [150, 450, 3]);
+  for (const values of Object.values(ranges)) assert.ok(Math.max(...values) - Math.min(...values) > 0.9);
+  assert.deepEqual(motion.frame(epoch / 1000 + 15000),
+    { pulse: null, rate: null, glow: null, breath: null, drift: null });
 });

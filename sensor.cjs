@@ -3,7 +3,7 @@
 // One instance per consent grant. Native code runs in the camera worker only.
 // https://presagetech.com/docs/smartspectra-sdk/nodejs/metrics
 // https://presagetech.com/docs/smartspectra-sdk/data-types#detectionstatus
-function createSensor({ apiKey, emit }, loadSDK = () => require('@smartspectra/node-sdk')) {
+function createSensor({ apiKey, emit, living }, loadSDK = () => require('@smartspectra/node-sdk')) {
   let sdk, teardown;
   let active = false;
   let valid = false; // A stable detection alone cannot validate the camera view.
@@ -12,6 +12,9 @@ function createSensor({ apiKey, emit }, loadSDK = () => require('@smartspectra/n
   let lastSampleUs = 0;
   let lastValidationUs = 0;
   let validSinceUs = 0;
+  const animate = living === true;
+  const lastRhythmUs = { breath: 0, rate: 0, pulse: 0 };
+  let latestPacketUs = 0;
 
   function status(ok, message) {
     if (!active || (previousStatus?.ok === ok && previousStatus.message === message)) return;
@@ -75,6 +78,34 @@ function createSensor({ apiKey, emit }, loadSDK = () => require('@smartspectra/n
     }
   }
 
+  // Motion is optional. Its clocks, confidence rules and data paths are
+  // independent of the switch and cannot confirm, clear or invent a blink.
+  // The SDK's stability criteria are documented in data-types#breathing and
+  // data-types#cardio. The chest trace has a stable flag but no confidence.
+  function readRhythm(kind, readings, packetUs) {
+    if (!readings?.length) return;
+    const trace = kind === 'breath';
+    // Local animation freshness limits, not physiological cutoffs. Rate
+    // estimates are windowed, so allow longer processing than for the trace.
+    const maxAgeUs = trace ? 2_000_000 : 8_000_000;
+    const batch = readings.map((r) => ({ r, us: Number(r.timestamp) }))
+      .sort((a, b) => a.us - b.us);
+    for (const { r, us } of batch) {
+      if (!active || !Number.isSafeInteger(us) || us <= lastRhythmUs[kind]) continue;
+      // No guessed timestamps or arrival-clock substitution. Reject future
+      // clocks before touching the watermark to avoid poisoning later packets.
+      if (us > packetUs + 500_000 || latestPacketUs - us > maxAgeUs) continue;
+      lastRhythmUs[kind] = us;
+      if (!valid || unstable || us < validSinceUs || r.stable !== true || !Number.isFinite(r.value)) continue;
+      if (!trace) {
+        const minimum = kind === 'pulse' ? 40 : 45;
+        if (!(r.value > 0) || !Number.isFinite(r.confidence) ||
+            r.confidence < minimum || r.confidence > 100) continue;
+      }
+      emit({ type: 'rhythm', kind, at: us / 1000, value: r.value });
+    }
+  }
+
   async function start() {
     if (active || teardown) return;
     active = true;
@@ -105,7 +136,9 @@ function createSensor({ apiKey, emit }, loadSDK = () => require('@smartspectra/n
       [E.kNetworkError, 'Check your network connection to Presage.'],
       [E.kServerError, 'Presage service unavailable. Please retry later.'],
       [E.kInputUnavailable, 'Check camera permission and close other camera apps.'],
-      [E.kMetricNotAuthorized, 'Check that your Presage plan supports blink detection.'],
+      [E.kMetricNotAuthorized, animate
+        ? 'Check your Presage plan for blink, breathing and pulse access, or retry in blink-only mode.'
+        : 'Check that your Presage plan supports blink detection.'],
       [E.kSustainedLowFrameRate, 'Brighten the room and close other busy apps.'],
     ]);
     const onError = (code) =>
@@ -113,7 +146,9 @@ function createSensor({ apiKey, emit }, loadSDK = () => require('@smartspectra/n
     try {
       sdk = new SmartSpectraSDK({
         apiKey: apiKey.trim(),
-        requestedMetrics: [MetricType.BLINKING],
+        requestedMetrics: animate
+          ? [MetricType.BLINKING, MetricType.CHEST_BREATHING, MetricType.BREATHING_RATE, MetricType.PULSE_RATE]
+          : [MetricType.BLINKING],
         logLevel: SmartSpectraLogLevel.kNone,
         enableTelemetry: false,
         enableAccumulatedOutput: false,
@@ -159,6 +194,12 @@ function createSensor({ apiKey, emit }, loadSDK = () => require('@smartspectra/n
           return fail('Could not decode the SmartSpectra signal. Restart the camera.');
         }
         readBlinks(metrics.face?.blinking, packetUs);
+        if (animate && Number.isSafeInteger(packetUs) && packetUs > 0) {
+          latestPacketUs = Math.max(latestPacketUs, packetUs);
+          readRhythm('breath', metrics.breathing?.upperTrace, packetUs);
+          readRhythm('rate', metrics.breathing?.rate, packetUs);
+          readRhythm('pulse', metrics.cardio?.pulseRate, packetUs);
+        }
       });
       sdk.useCamera(CameraSelection.default);
       sdk.start(); // Native acquisition continues via callbacks. No polling or file input.

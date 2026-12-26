@@ -1,10 +1,30 @@
-# Blinkpress
+# Blinkpress · Living Comics
 
-**One person blinks. Another finishes the comic.** Pip has one last spark of daylight to deliver. I blinked to put him in a balloon and turn the spark into a flower. Who should get it?
+**Blinks choose the story. Breath moves the picture. Pulse lights the sky.** A cat named Pip has one spark of daylight left to deliver. Start his comic with your eyes and send the last panel to someone who can finish it with a single key.
 
-**[Watch the SmartSpectra recording](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/)** · [Finish my page](https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/pip/22) · [Run the webcam edition](#run-the-desktop-smartspectra-edition) · [Read on DEV](https://dev.to/quc_thnh_trnh/blinkpress-draw-a-four-panel-comic-with-six-blinks-1p5k)
+**[Watch the SmartSpectra recording](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/)** · [Try Living Comics](https://blinkpress-studio.pairedravioli32.chatgpt.site/living/) · [Finish my page](https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/pip/22) · [Run the webcam edition](#run-the-desktop-smartspectra-edition) · [Read on DEV](https://dev.to/quc_thnh_trnh/blinkpress-draw-a-four-panel-comic-with-six-blinks-1p5k)
 
 [![A whale carries a garden beneath the moon. Four finished panels beside the live SmartSpectra trace at 14.275 seconds. Play the recording.](Blinkpress-Paired.jpg)](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/)
+
+## Two ways to see it
+
+1. **[Real webcam recording, 17 seconds](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/)**. Follow three blink pairs through a tracking interruption. The original Windows session predates the animation controls and establishes blink input only.
+2. **[Interactive preview, simulated inputs](https://blinkpress-studio.pairedravioli32.chatgpt.site/living/)**. Drag the breathing and pulse sliders. Dispatch two taps about half a second apart. Now disconnect the motion inputs and do it again. The story still advances. [Watch the 18-second walkthrough](https://blinkpress-studio.pairedravioli32.chatgpt.site/living/Living-Comics-Preview.mp4) or open [the standalone preview](Blinkpress-Living.html) offline.
+
+The new desktop edition connects the camera to four SmartSpectra fields. The multi-signal path has passed [software checks](VALIDATION.md#living-comics). A physical webcam run with all four fields is still pending.
+
+## What moves each panel
+
+| SmartSpectra field | Effect in the desktop comic |
+| --- | --- |
+| `face.blinking` | Hold a highlighted choice, then blink again to confirm. Only this channel turns the page in hands-free play. |
+| `breathing.upperTrace` | Chest movement lifts the balloon, opens petals or rocks a boat. |
+| `breathing.rate` | Sets how often clouds and birds drift back and forth. |
+| `cardio.pulseRate` | Sets the tempo of a soft glow across the spark, stars and light rings. The glow does not mark individual heartbeat times. |
+
+[![The balloon panel beside the simulated controls. Open the interactive preview.](Living-Comics-Preview.jpg)](https://blinkpress-studio.pairedravioli32.chatgpt.site/living/)
+
+[Sensor adapter](sensor.cjs) → [motion mapping](motion.js) → [illustrations](art.js) · [Blink switch](input.js) → [story controller](app.js) → [recorder](recorder.js)
 
 ## Why the flower needed three blinks
 
@@ -51,15 +71,21 @@ For offline play, download [Blinkpress-Studio.html](Blinkpress-Studio.html) with
 
 Use a trusted computer, a physical webcam, internet access and a recent desktop Chrome or Edge. Live capture requires an adult’s consent and a Presage account with blink access and available credits. Read the [SDK terms](https://physiology.presagetech.com/tos) and [data handling notes](#consent-and-data-handling) before you start.
 
+### Choose your inputs
+
+**Blink only** is the default on every visit, even with a saved key. **Living Comics** is an optional checkbox before camera consent. It requests three extra metrics for this session. Your Presage plan must allow them. If access is declined, start a new session with the option off. Review [what Presage receives](#consent-and-data-handling) before you enable it.
+
+Keep your face and upper chest in view, breathe normally and let the scan cycle while the rates settle. The local display shows which inputs are available. **Pause art** freezes the effects. If motion data never arrives, blink pairs can still select once the SDK validates tracking and supplies stable blink samples. If tracking itself fails, the pending choice clears. No synthetic measurements fill the gap.
+
 ### Record without showing your face
 
 1. **[Download the desktop recorder](https://github.com/tqthinh12062005-cmd/Blinkpress/raw/refs/heads/main/Blinkpress-OneClick.zip)** and extract the whole folder to a writable location. Keep the studio beside the launchers. Allow about 1 GB for setup.
 2. Open **Start.cmd** on Windows 10/11 x64 or **Start.command** on Apple Silicon. On Linux x64 or ARM64 with glibc 2.35+, run `sh Start.command`. Keep the terminal open. The launcher checks Node 24, dependencies, available cameras and tests before opening the local studio.
-3. If necessary, [register with Presage](https://physiology.presagetech.com/auth/register) and activate your account. Read the consent notice. Choose **Connect & record** to sign in with read access to your existing key. Alternatively, expand **Use a key manually** to enter your key locally. Allow camera access when prompted. Never paste a key into chat, source code or a public post.
+3. If necessary, [register with Presage](https://physiology.presagetech.com/auth/register) and activate your account. Read the consent notice, select your input mode and choose **Connect & record** to sign in with read access to your existing key. Alternatively, expand **Use a key manually** to enter your key locally. Allow camera access when prompted. Never paste a key into chat, source code or a public post.
 4. Sit alone in even light. At **REC**, blink twice about half a second apart. Rest at least a second between pairs. The first highlights are **Balloon**, **A flower** and **The whale**. Wait for the highlight to move for another story. Before the last choice, a pair on **Undo last panel** takes back a panel.
 5. Stay in view for the four-second ending. The camera stops and the browser offers a silent 720p WebM. Review the file. Choose **Save comic PNG** for an image with no blink trace. To stop early, use **Stop camera**, Escape outside dialogs or leave the tab. To exit the server, press Ctrl+C in the terminal.
 
-A **Paired** file passed the local pair, panel, ending and first-frame checks. **Partial** means an early stop or a missed check. The latest guided build explains the reason and offers a local review for a decodable 3/3 take in either case. A retry requires fresh consent. These checks cannot authenticate a physical camera.
+A **Paired** file passed the local pair, panel, ending and first-frame checks. **Partial** means an early stop or a missed check. The latest guided build explains the reason and offers a local review for a decodable 3/3 take in either case. A retry requires fresh consent. These checks cover the blink story. They cannot authenticate a physical camera or certify pulse or breathing. Check the separate motion summary and the availability labels in the clip.
 
 ### Run from source
 
@@ -78,7 +104,7 @@ Use `npm start` for manual mode. The printed loopback URL opens practice first. 
 
 1. **Inspect the signal.** Open the [chapter player](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/). Compare **Hold cleared** and **Fresh hold**. Then step from **A floating garden** to **Still live** and watch the sample count rise.
 2. **Try the interaction without an account.** Use [Finish my page](https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/pip/22). Pause the scan, tap once and wait. The panel stays put. Tap twice about half a second apart to print. Undo and try another recipient.
-3. **Trace the code.** [sensor.cjs](sensor.cjs) requests only `MetricType.BLINKING` and orders stable samples from `decodeMetrics(buf).face.blinking`. [input.js](input.js) turns rising edges into holds and choices. [app.js](app.js) applies the choice to the story. [art.js](art.js) draws the result from three integers. [recorder.js](recorder.js) checks a second switch against the panel changes.
+3. **Trace the code.** [sensor.cjs](sensor.cjs) requests `MetricType.BLINKING` by default and orders stable samples from `decodeMetrics(buf).face.blinking`. [input.js](input.js) turns rising edges into holds and choices. [app.js](app.js) applies the choice to the story. [art.js](art.js) draws the result from three integers. [recorder.js](recorder.js) checks a second switch against the panel changes.
 4. **Repeat on hardware** using the [camera checklist](VALIDATION.md#hardware-acceptance-checklist). A separate [offline check](verify-recording.cjs) inspects both published videos without a key or npm installation.
 
 ## What runs where
@@ -91,6 +117,7 @@ Invalid tracking clears a hold. The next valid sample sequence needs a fresh low
 
 The creator chose to publish the Windows recordings and their previews. They show blink timing and counts. Public copies can persist in downloads, caches and Git history. The portrait and illustrated films and their reproduction scripts need no camera access. [Blinkpress-Local.html](Blinkpress-Local.html) contains the separate MediaPipe edition used by the drawing test. If you open it directly, webcam play is optional. The desktop Presage edition has its own consent flow.
 
+- **Optional signals.** Selecting Living Comics adds chest movement, breathing rate and pulse rate for one session. Numeric rates appear only on the local control screen. The native process forwards selected samples to the loopback tab. The app clears its in-memory buffers at stop. The WebM includes signal availability, a blink trace and artwork whose motion can reveal rhythms. It does not include a raw motion series or rate numbers. Treat clips as sensitive. Static PNGs and story links contain no measurements. The web preview and its video use simulated inputs.
 - **Story links and QR codes.** The app constructs a new link on the device using only a character and one to three choices, such as `#story/pip/22`. The QR contains the same link. No local URL, account ID, key, camera frames, blink timings or video go into it. The fragment stays out of the HTTP request. Anyone with the link can open or edit their own copy. The address may persist in browser history, messages and synced devices. Delete those copies and any downloads separately. There is no shared database or revocation switch.
 - **Before capture** each camera session requires an adult’s consent. The guided recorder asks for permission to process camera input and record the blink trace together. Manual mode asks separately before recording. The browser is a local controller. The native SDK opens the camera and uses no microphone. The local HTTP server is intended for one trusted computer. Do not expose it through a tunnel or reverse proxy.
 - **Account access.** Guided sign-in opens Presage in your browser. Blinkpress asks the [SmartSpectra MCP service](https://presagetech.com/docs/smartspectra-sdk/mcp-server) for `api_keys:read` and calls only `api_keys.get`. Sign-in uses a short-lived return identifier in this tab’s session storage. The local Node process handles OAuth tokens in memory. Blinkpress never requests your Presage password or rotates your key. You can instead supply your own key locally.
@@ -98,12 +125,12 @@ The creator chose to publish the Windows recordings and their previews. They sho
 - **In memory** the native process handles frames. The local page receives blink flags, timestamps, validation text, errors and a temporary session ID. It keeps a short trace, counters and timing state, clears them at stop and keeps the illustration until reset or reload.
 - **Files.** Exporting a PNG saves the story without a signal timeline. Recording saves a clip with the blink trace and counts, which can be sensitive. A partial video may download if you stop early. The local review closes and releases its preview when dismissed. Downloaded files remain until deleted. On supported systems, the Paired review offers an explicit **Share video** action through the system picker. Obtain separate permission before sharing. Delete unwanted downloads, empty the trash and remove any online copies you chose to share.
 - **Service boundary** under [Presage's SDK privacy policy, Part B](https://presagetech.com/legal/privacy-policy#b), images, video and face data stay on device. Diagnostic [telemetry](https://presagetech.com/docs/smartspectra-sdk/telemetry-and-privacy) and accumulated output are disabled. Authentication, model delivery and usage reporting can involve credentials, hashed device identifiers, IP address, timing, session IDs and counts. Presage processes information in the US.
-- **AI** is not part of the story engine. The app requests no vitals, sends no prompts and does not request or use AI output. Presage describes automatic Insights processing with Anthropic for derived measurements, excluding images and face data. Developers cannot turn this service off. The precise service payload for a blink-only session has not been independently measured.
+- **AI Insights.** Presage says the SDK automatically sends derived measurements, including breathing and pulse rates, to Presage for Insights. Presage stores the requests and responses and uses Anthropic for this service. Disabling diagnostic telemetry does not disable Insights. Blinkpress sends no prompts and uses no AI output to draw or make choices. The exact service payload has not been independently audited.
 - **Retention** under that policy includes Insights for the account lifetime and up to 60 days after closure, usage records and logs for up to 365 days, backups up to 90 days, security/audit records up to seven years and possibly indefinite de-identified records. Legal exceptions apply. Contact support@presagetech.com for access or deletion. The developer may need to help identify a session.
 
 ## Tests and limitations
 
-The extracted desktop build passed **68 automated checks** on Linux x64 with Node 24. SmartSpectra 3.5.0 loaded and decoded a blink message. The SDK listed zero cameras in that environment. Separate Chromium tests exercised an early stop, a post-completion pause and a continuous ending with controlled events. The Windows recording above shows the guided recorder completing a separate three-choice session after tracking recovered. The recording predates Pass the page. The new camera action was exercised with simulated input only. Offline Chromium checks covered 81 stories and all 117 valid links. QR codes were decoded in software. I have yet to test scanning on a physical phone or conduct an independent user study. See [results, limitations and hardware checks](VALIDATION.md#software-checks).
+The extracted desktop build passed **81 automated checks** on Linux x64 with Node 24. SmartSpectra 3.5.0 loaded and decoded a controlled message containing all four signals. The SDK listed zero cameras in that environment. Separate Chromium tests exercised an early stop, a post-completion pause and a continuous ending with controlled events. The Windows recording above shows the guided recorder completing a separate three-choice session after tracking recovered. The recording predates Living Comics and Pass the page. The new camera action was exercised with simulated input only. Offline Chromium checks covered 81 stories and all 117 valid links. QR codes were decoded in software. I have yet to test scanning on a physical phone or conduct an independent user study. See [results, limitations and hardware checks](VALIDATION.md#software-checks).
 
 If no camera is listed, check the default device, close other camera apps and run `npm run doctor -- --require-camera`. If sign-in fails, verify your credits and blink access, then try **Use a key manually** locally. If tracking pauses, center one face in steady light. Stop if blinking feels uncomfortable.
 

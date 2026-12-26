@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fbf6eb">
 <meta name="description" content="Finish a comic started with real blinks. Choose a twist, pass the page with a QR postcard, or watch the original SmartSpectra session. No camera needed here.">
-<title>Blinkpress · The comic studio</title>
+<title>Blinkpress · Living Comics &amp; the comic studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 50'%3E%3Cpath fill='%23dd4725' d='M1 25Q25-7 49 25Q25 57 1 25'/%3E%3Ccircle cx='25' cy='25' r='11' fill='%23112833'/%3E%3Cpath d='M25 17L28 23L32 25L27 27L25 33L23 27L18 25L23 23Z' fill='white'/%3E%3C/svg%3E">
 <style>
 :root{--cream:#faf6eb;--paper:#fffdf6;--ink:#102e36;--mid:#375a59;--red:#c63a1c;--teal:#145756;--gold:#ffcb56;--faint:#e8e3d6;--edge:#c6c6b6;--line:1px solid var(--edge);--serif:Title,Georgia,serif;--mono:Code,monospace}
@@ -426,12 +426,16 @@ nav #watchlink:hover{color:var(--red)}
 #bigQR{display:block;width:min(100%,245px);height:auto;image-rendering:pixelated;margin:0 auto}
 #bigQR[hidden],#card[hidden]{display:none}
 
+nav #livinglink{color:var(--red)}
+@media(min-width:821px) and (max-width:1140px){nav{gap:14px}nav i{display:none}.toptools #help span{display:none}}
+@media(max-width:575px){nav a i{display:none}nav a{font-size:.87rem;letter-spacing:-.02em}}
+@media(max-width:395px){nav{display:grid;grid-template-columns:auto auto;gap:0 16px;justify-content:space-around}nav a{justify-content:center;min-height:39px;white-space:nowrap}}
 </style>
 </head>
 <body>
 <header><div class="wrap head">
 <div class="brand"><svg width="49" height="42" viewBox="0 0 56 46" aria-hidden="true"><path d="M1 25Q28-9 55 25Q28 58 1 25" fill="#e1512d"/><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M16 9l-3-4M28 6V1M40 9l3-4"/></g><circle cx="28" cy="25" r="12.5" fill="currentColor"/><path d="M28 15Q29 24 36 25Q29 26 28 35Q27 26 20 25Q27 24 28 15" fill="#ffda74"/></svg>Blinkpress</div>
-<nav><a id="home" href="#play"><i data-icon="book"></i><span data-t="Play|Chơi"></span></a><a id="watchlink" href="https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/"><i data-icon="play"></i><span data-t="Watch blinks|Xem chớp mắt"></span></a><a id="lablink" href="#replay"><i data-icon="wave"></i><span data-t="Replay lab|Phát lại"></span></a></nav>
+<nav><a id="home" href="#play"><i data-icon="book"></i><span data-t="Play|Chơi"></span></a><a id="livinglink" href="https://blinkpress-studio.pairedravioli32.chatgpt.site/living/"><i data-icon="wave"></i><span data-t="Living Comics|Truyện động"></span></a><a id="watchlink" href="https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/"><i data-icon="play"></i><span data-t="Watch blinks|Xem chớp mắt"></span></a><a id="lablink" href="#replay"><span data-t="Replay lab|Phát lại"></span></a></nav>
 <div class="toptools"><button id="help"><i data-icon="help"></i><span data-t="How to play|Cách chơi"></span></button><button id="lang">VI</button></div>
 </div></header>
 <main class="wrap">

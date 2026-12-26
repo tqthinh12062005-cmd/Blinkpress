@@ -5,7 +5,7 @@ const http = require('node:http'),
 const { fork, spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const pages = new Map(
-  ['index.html', 'style.css', 'input.js', 'timing.js', 'art.js', 'webm.js', 'recorder.js', 'app.js'].map((f) => ['/' + f, f]),
+  ['index.html', 'style.css', 'input.js', 'timing.js', 'art.js', 'motion.js', 'webm.js', 'recorder.js', 'app.js'].map((f) => ['/' + f, f]),
 );
 pages.set('/', 'index.html');
 function launchWorker() {
@@ -96,6 +96,9 @@ function createServer(openWorker = launchWorker, options = {}) {
       else active.ping = Date.now();
       return end(200, 'OK');
     }
+    if (body?.living !== undefined && typeof body.living !== 'boolean')
+      return end(400, 'Choose a signal mode and consent again.');
+    const living = body?.living === true;
     let requestedSave = false;
     if (broker && body?.proof) {
       if (active) return end(409, 'Stop the active camera session first.');
@@ -153,6 +156,14 @@ function createServer(openWorker = launchWorker, options = {}) {
           saving.then((saved) => write({ type: 'remembered', saved }));
         }
         write({ type, closed, at });
+      } else if (type === 'rhythm' && living && Number.isFinite(at) && at > 0) {
+        // Only forward the minimum animation fields. A rhythm packet can
+        // neither unlock remembered credentials nor become a choice.
+        const { kind, value } = message;
+        if (Number.isFinite(value) &&
+            (kind === 'breath' || ((kind === 'pulse' || kind === 'rate') && value > 0))) {
+          write({ type, kind, at, value });
+        }
       } else if (type === 'status')
         write({ type, ok: ok === true, message: String(message.message).slice(0, 180) });
       else if (type === 'error') {
@@ -175,7 +186,7 @@ function createServer(openWorker = launchWorker, options = {}) {
       if (active === slot) active = null;
     });
     write({ type: 'session', id: slot.id });
-    child.send({ type: 'start', key: body.key.trim() }, (err) => {
+    child.send({ type: 'start', key: body.key.trim(), ...(living ? { living: true } : {}) }, (err) => {
       if (err) stop();
     });
     body.key = '';

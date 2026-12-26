@@ -35,7 +35,7 @@ function fixture(hooks = {}) {
       calls.push('destroy');
     }
   }
-  const sensor = createSensor({ apiKey: 'unit-test-secret', emit: (e) => events.push(e) }, () => ({
+  const sensor = createSensor({ apiKey: 'unit-test-secret', living: hooks.living, emit: (e) => events.push(e) }, () => ({
     ...binding,
     SmartSpectraSDK: Camera,
   }));
@@ -49,6 +49,8 @@ function fixture(hooks = {}) {
     calls,
     listeners,
     send,
+    metrics: (data, ts) => listeners.metrics(Metrics.encode(data).finish(), ts),
+    rhythms: () => events.filter((x) => x.type === 'rhythm'),
     samples: () => events.filter((x) => x.type === 'sample'),
   };
 }
@@ -313,4 +315,107 @@ test('no key and a missing binding both fail closed without starting a camera', 
     ['error', 'error'],
   );
   assert.doesNotMatch(JSON.stringify(events), /unit-test-secret/);
+});
+
+const epoch = 1_800_000_000_000_000;
+const reading = (value, us = 0, confidence = 82) =>
+  ({ timestamp: epoch + us, stable: true, value, confidence });
+const fullFrame = {
+  breathing: { upperTrace: [reading(-0.25)], rate: [reading(15, 0, 45)] },
+  cardio: { pulseRate: [reading(66, 0, 40)] },
+  face: { blinking: [{ timestamp: epoch, detected: false, stable: true }] },
+};
+
+test('Living Comics requests exactly four metrics and keeps the four SDK fields separate', async () => {
+  const f = fixture({ living: true });
+  await f.start();
+  const M = binding.MetricType;
+  assert.deepEqual(f.calls[0].requestedMetrics,
+    [M.BLINKING, M.CHEST_BREATHING, M.BREATHING_RATE, M.PULSE_RATE]);
+  assert.equal(f.calls[0].enableTelemetry, false);
+  assert.equal(f.calls[0].enableAccumulatedOutput, false);
+  f.listeners.validationStatus(V.kOk, epoch, '');
+  f.metrics(fullFrame, epoch);
+  f.metrics(fullFrame, epoch + 15000);
+  assert.deepEqual(f.samples(), [{ type: 'sample', closed: false, at: epoch / 1000 }]);
+  assert.deepEqual(f.rhythms(), [
+    { type: 'rhythm', kind: 'breath', value: -0.25, at: epoch / 1000 },
+    { type: 'rhythm', kind: 'rate', value: 15, at: epoch / 1000 },
+    { type: 'rhythm', kind: 'pulse', value: 66, at: epoch / 1000 },
+  ]);
+  await f.stop();
+  f.metrics({ cardio: { pulseRate: [reading(80, 20000)] } }, epoch + 20000);
+  assert.equal(f.rhythms().length, 3);
+});
+
+test('blink mode ignores all optional SDK payloads unless consent is the boolean true', async () => {
+  for (const living of [undefined, null, false, 1, 'true']) {
+    const f = fixture({ living });
+    await f.start();
+    assert.deepEqual(f.calls[0].requestedMetrics, [binding.MetricType.BLINKING]);
+    f.listeners.validationStatus(V.kOk, epoch, '');
+    f.metrics(fullFrame, epoch);
+    assert.deepEqual(f.rhythms(), []);
+    assert.equal(f.samples().length, 1);
+    await f.stop();
+  }
+});
+
+test('optional channels reject unstable, low confidence, invalid and absent measurements', async () => {
+  const f = fixture({ living: true });
+  await f.start();
+  f.listeners.validationStatus(V.kOk, epoch, '');
+  f.metrics({
+    breathing: {
+      upperTrace: [reading(NaN), { ...reading(1, 1000), stable: false }, reading(0, 2000)],
+      lowerTrace: [reading(88, 3000)],
+      rate: [reading(5, 0, 44), reading(-1, 1000), reading(0, 2000), reading(12, 3000, NaN)],
+    },
+    cardio: {
+      pulseRate: [reading(80, 0, 39), reading(70, 1000, 101),
+        { ...reading(76, 2000), stable: false }, reading(Infinity, 3000)],
+      arterialPressureTrace: [reading(99, 4000)],
+    },
+  }, epoch + 5000);
+  f.metrics({ breathing: {}, cardio: {} }, epoch + 7000);
+  assert.deepEqual(f.rhythms(), [{ type: 'rhythm', kind: 'breath', value: 0, at: epoch / 1000 + 2 }]);
+  assert.deepEqual(f.samples(), []);
+  await f.stop();
+});
+
+test('each rhythm clock drops stale and future values, sorts a batch and never replays a broken view', async () => {
+  const f = fixture({ living: true });
+  await f.start();
+  f.metrics(fullFrame, epoch);
+  f.listeners.validationStatus(V.kOk, epoch + 1, '');
+  f.listeners.validationStatus(V.kMultipleFacesFound, epoch + 2, '');
+  f.metrics({ cardio: { pulseRate: [reading(80, 3000)] } }, epoch + 5000);
+  f.listeners.validationStatus(V.kOk, epoch + 10000, '');
+  f.metrics({ breathing: { upperTrace: [reading(1, 9500)] } }, epoch + 12000);
+  f.metrics({
+    breathing: { upperTrace: [reading(2, 11000), { value: 20, stable: true }] },
+    cardio: { pulseRate: [reading(90, 13000), reading(91, 11000000)] },
+  }, epoch + 10000000);
+  assert.deepEqual(f.rhythms(), []);
+  f.metrics({
+    breathing: { upperTrace: [reading(0.5, 10000000), reading(0.25, 9900000), reading(1, 9900000)] },
+    cardio: { pulseRate: [reading(74, 10000000)] },
+  }, epoch + 10000000);
+  f.metrics({ cardio: { pulseRate: [reading(81, 9970000)] } }, epoch + 10030000);
+  assert.deepEqual(f.rhythms().map(e => [e.kind, e.value]), [
+    ['breath', 0.25], ['breath', 0.5], ['pulse', 74],
+  ]);
+  assert.deepEqual(f.samples(), []);
+  await f.stop();
+});
+
+test('missing permissions for optional metrics stop the sensor with a blink-only retry hint', async () => {
+  const f = fixture({ living: true });
+  await f.start();
+  f.listeners.error(E.kMetricNotAuthorized, 'unit-test-secret');
+  f.metrics(fullFrame, epoch);
+  await f.stop();
+  assert.deepEqual(f.events.map(x => x.type), ['error']);
+  assert.match(f.events[0].message, /blink-only/);
+  assert.doesNotMatch(JSON.stringify(f.events), /unit-test-secret/);
 });

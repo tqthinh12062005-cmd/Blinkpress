@@ -46,7 +46,10 @@
     fire = '#ee5034',
     ochre = '#ef922c';
   const TAU = 2 * Math.PI;
-  let c, seed;
+  // A scene is a function of its pose. No timers, input history or simulation
+  // here. Printing calls draw without a pose and always gets the original art.
+  let c, seed, breath = 0, drift = 0, glow = 0;
+  const paths = new Map();
   function rand() {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
     return seed / 4294967296;
@@ -60,7 +63,9 @@
     c.fillRect(x, y, w, h);
   }
   function path(shape, col, edge, size = 1) {
-    const p = new Path2D(shape);
+    // The same small set of hand-written paths is reused on every redraw.
+    let p = paths.get(shape);
+    if (!p) paths.set(shape, p = new Path2D(shape));
     if (col) {
       c.fillStyle = col;
       c.fill(p);
@@ -95,7 +100,22 @@
   function star(x, y, r, col = sun) {
     at(x, y, r / 10, () => path('M0 -13 Q1 -2 10 0 Q1 1 0 13 Q-2 1 -10 0 Q-1 -2 0 -13Z', col));
   }
+  function light(x, y, radius) {
+    if (!glow) return;
+    // Transparent, warm inks over a limited area, never a full-screen flash.
+    c.save();
+    c.globalAlpha *= glow;
+    const r = radius * (0.76 + 0.24 * glow);
+    const wash = c.createRadialGradient(x, y, 0, x, y, r);
+    wash.addColorStop(0, '#ffedaebe');
+    wash.addColorStop(0.42, '#ffc34e54');
+    wash.addColorStop(1, '#ffb03500');
+    dot(x, y, r, wash);
+    c.restore();
+  }
   function spark(x, y, r) {
+    light(x, y, r * 4);
+    r *= 1 + 0.38 * glow;
     for (let i = 0; i < 14; i++) {
       const a = (i * TAU) / 14;
       let k = 1.5 + rand() * 0.55;
@@ -112,7 +132,7 @@
     star(x, y, r * 0.52, milk);
   }
   function cloud(x, y, s, col) {
-    at(x, y, s, () => {
+    at(x - 19 * s * drift, y + 4 * s * drift, s, () => {
       path(
         'M-110 3 Q-87 1 -71 -5 Q-62 -22 -40 -14 Q-22 -64 16 -30 Q38 -42 49 -17 Q57 -19 67 -8 L124 3Z',
         col,
@@ -127,7 +147,7 @@
     for (let i = 0; i < 108; i++) {
       let x = rand() * 720,
         y = rand() * 300;
-      if (i % 7 === 0) star(x, y, 2 + rand() * 4, i % 2 ? milk : sun);
+      if (i % 7 === 0) star(x, y, (2 + rand() * 4) * (1 + glow * 0.85), i % 2 ? milk : sun);
       else dot(x, y, 0.45 + rand() * 1.1, i % 3 ? milk : cyan);
     }
     const mx = [472, 580, 93, 408][n],
@@ -135,9 +155,9 @@
       R = [131, 70, 67, 169][n];
     for (let i = 0; i < 3; i++) {
       c.beginPath();
-      c.arc(mx, my, R + 9 + i * 8, 0, TAU);
+      c.arc(mx, my, R + 9 + i * 8 + glow * (4 + 4 * i), 0, TAU);
       c.strokeStyle = '#ffdf8450';
-      c.lineWidth = 1;
+      c.lineWidth = 1 + glow * 1.5;
       c.stroke();
     }
     dot(mx, my, R, sun);
@@ -165,7 +185,7 @@
       rect(x, 115 + rand() * 150, 6 + rand() * 68, 0.7, cl);
     }
     for (let i = 0; i < 3; i++)
-      at(550 + i * 34, 54 + Math.sin(i * 2) * 12, 1 - i * 0.19, () =>
+      at(550 + i * 34 + drift * 12, 54 + Math.sin(i * 2) * 12 - drift * 6, 1 - i * 0.19, () =>
         path('M-15 -4 Q-6 -6 0 2 Q8 -7 16 -6 Q5 -3 0 6 Q-6 -2 -15 -4Z', n === 3 ? ink : milk),
       );
   }
@@ -179,6 +199,7 @@
   }
   function tree(x, y, s, color = ink) {
     at(x, y, s, () => {
+      if (drift && s > 1) c.transform(1, 0, 0.045 * drift, 1, 0, 0);
       rect(-2, -48, 4, 49, color);
       path(
         'M0 -85 L-17 -50 L-9 -53 L-24 -30 L-14 -32 L-30 -8 L-3 -14 L25 -9 L14 -29 L22 -27 L8 -52 L15 -49Z',
@@ -197,6 +218,7 @@
       rect(-4, -17, 11, 18, ink);
       rect(-17, -17, 7, 7, cyan);
       line(-26, -39, 29, -39, ink, 2);
+      if (glow && s > 1) light(-9, -28, 14);
     });
   }
   function shore(n, y = 316) {
@@ -215,13 +237,14 @@
     hills(y + 52, ink, 1.5);
   }
   function water(y, light = 420) {
+    y -= 9 * breath;
     rect(0, y, 720, 485 - y, sea);
     for (let i = 0; i < 230; i++) {
       let x = rand() * 720,
         r = rand(),
         w = 3 + rand() * 39;
       rect(
-        x,
+        x + drift * 9 * Math.sin(r * 13),
         y + r * (483 - y),
         w,
         rand() * 2 + 0.6,
@@ -230,7 +253,7 @@
     }
     for (let j = 0; j < 3; j++)
       for (let x = -60; x < 760; x += 63) {
-        at(x + j * 32, 420 + j * 27, 1, () =>
+        at(x + j * 32 + drift * 11, 420 + j * 27 - drift * 8, 1, () =>
           path('M0 4 Q17 -8 33 1 T65 1', null, j === 1 ? cyan : ink, 2),
         );
       }
@@ -270,8 +293,8 @@
       path('M-39 -155 L-37 -135 L-25 -143 Z M46 -156 L44 -135 L35 -143 Z', fire);
       for (const u of [-10, 31]) {
         dot(u, -111, 11.4, sun, 12);
-        dot(u + 4, -112, 4, black, 8.5);
-        dot(u + 3, -116, 1.7, milk);
+        dot(u + 4, -112 - 1.3 * breath, 4, black, 8.5);
+        dot(u + 3, -116 - 1.3 * breath, 1.7, milk);
       }
       path('M7 -98 L15 -98 L11 -94Z', milk);
       path('M11 -94 Q8 -87 2 -92 M11 -94 Q14 -87 20 -92', null, milk, 1.5);
@@ -279,10 +302,15 @@
         line(-27, -98 + i * 5, -62, -105 + i * 10, milk, 1.3);
         line(41, -97 + i * 5, 68, -103 + i * 9, black, 1.5);
       }
+      // The scarf is pinned at the knot, free to lift at the far end.
+      c.save();
+      if (breath) c.transform(1, 0.12 * breath, 0, 1, 0, 3.6 * breath);
       path('M-23 -68 Q-53 -99 -97 -98 T-158 -123 L-144 -99 L-166 -98 Q-139 -70 -94 -77 T-31 -53Z', fire);
       path('M-125 -102 L-116 -77 L-105 -77 L-114 -99 M-108 -99 L-99 -77 L-94 -77 L-103 -99', sun);
+      c.restore();
       path('M-42 -78 Q3 -65 35 -79 L38 -62 Q0 -50 -44 -63Z', fire);
       dot(0, -58, 6, sun);
+      light(0, -58, 18);
       star(0, -58, 3, milk);
       line(-30, -60, 11, -18, ochre, 5);
       at(
@@ -301,6 +329,12 @@
   function route(r) {
     if (r === 0) {
       water(327, 568);
+      c.save();
+      if (breath) {
+        c.translate(320 + 9 * breath, 350 - 9 * breath);
+        c.rotate(-0.045 * breath);
+        c.translate(-320, -350);
+      }
       path('M72 335 Q255 369 558 307 L509 384 Q306 416 139 386Z', black);
       path('M73 334 Q268 353 558 303 L551 320 Q270 370 82 346Z', fire);
       path('M127 366 Q316 394 531 346', null, sun, 4);
@@ -312,7 +346,16 @@
       path('M333 70 L253 92 L335 103Z', fire);
       cat(222, 339, 0.79);
       spark(421, 241, 24);
+      c.restore();
     } else if (r === 1) {
+      // Keep ropes, basket and passenger on the same rigid body. Ease
+      // into the top margin to leave the crown inside the print.
+      c.save();
+      if (breath) {
+        c.translate(296 + 19 * breath, 182 - 9.5 * breath / (1 + 0.37 * breath));
+        c.rotate(0.05 * breath);
+        c.translate(-296, -182);
+      }
       for (const x of [212, 375]) line(x, 182, x === 212 ? 258 : 333, 354, black, 3);
       path('M253 258 C82 92 184 11 296 10 C426 9 492 125 339 258Z', fire, ink, 3);
       path(
@@ -325,11 +368,13 @@
       path('M242 357 H353 L341 409 H257Z', ink);
       for (let i = 0; i < 6; i++) line(250 + i * 16, 367, 264 + i * 14, 399, sun, 3);
       spark(374, 294, 18);
+      c.restore();
       cloud(110, 321, 1.2, milk);
       cloud(533, 395, 1.8, cyan);
     } else {
       for (let i = 0; i < 9; i++)
-        dot(470 - i * 40, 182 - Math.sqrt(i) * 35, 12 + rand() * 18, cyan, 16 + rand() * 12);
+        dot(470 - i * (40 + 4 * breath), 182 - Math.sqrt(i) * (35 + 12 * breath),
+          (12 + rand() * 18) * (1 + 0.25 * breath), cyan, (16 + rand() * 12) * (1 + 0.22 * breath));
       rect(0, 376, 720, 9, black);
       rect(0, 412, 720, 9, black);
       for (let i = 0; i < 19; i++) line(i * 41, 381, i * 41 - 16, 476, black, 8);
@@ -349,6 +394,7 @@
       rect(444, 175, 49, 83, ink);
       rect(434, 169, 69, 16, fire);
       dot(543, 262, 15, sun);
+      light(543, 262, 49);
       rect(156, 309, 397, 17, fire);
       line(352, 288, 534, 288, sun, 3);
       spark(600, 255, 24);
@@ -357,38 +403,40 @@
   function token(f, x, y, s) {
     at(
       x,
-      y,
+      y - 12 * s * breath,
       s,
       () => {
+        light(0, 0, 117);
         if (f === 0) {
           path('M-36 30 L-36 -44 L42 -61 L42 13 L31 13 L31 -37 L-25 -25 L-25 30Z', sun);
           dot(-46, 33, 24, sun, 15, -0.45);
           dot(20, 17, 23, sun, 15, -0.45);
-          star(55, -12, 9, milk);
-          star(-59, -16, 11, milk);
+          star(55, -12, 9 + glow * 6, milk);
+          star(-59, -16, 11 + glow * 8, milk);
         } else if (f === 1) {
+          const reach = 38 + 10 * breath;
           for (let i = 0; i < 10; i++)
             dot(
-              Math.cos((i * TAU) / 10) * 38,
-              Math.sin((i * TAU) / 10) * 38,
-              30,
+              Math.cos((i * TAU) / 10) * reach,
+              Math.sin((i * TAU) / 10) * reach,
+              30 + 6 * breath,
               i % 2 ? sun : ochre,
-              14,
+              14 + 1.8 * breath,
               (i * TAU) / 10,
             );
           dot(0, 0, 24, fire);
-          star(0, 0, 14, milk);
+          star(0, 0, 14 + glow * 4, milk);
         } else {
           path('M-67 -31 L-4 -75 L67 -31 V44 H-67Z', ochre);
-          rect(-51, -56, 105, 80, milk);
-          star(0, -32, 12, fire);
+          rect(-51, -56 - 21 * breath, 105, 80 + 21 * breath, milk);
+          star(0, -32 - 21 * breath, 12 + 3 * glow, fire);
           path('M-67 -31 L0 13 L67 -31 V44 H-67Z', sun);
           path('M-67 44 L-9 1 L9 1 L67 44Z', ochre);
           dot(0, 10, 14, fire);
-          star(0, 10, 6, milk);
+          star(0, 10, 6 + 3 * glow, milk);
         }
       },
-      -0.18,
+      -0.18 + breath * (f === 0 ? 0.29 : 0.12),
     );
   }
   function giftScene(v) {
@@ -402,8 +450,8 @@
     }
     for (let i = 0; i < 47; i++) {
       let a = (TAU * i) / 47,
-        rr = 97 + rand() * 15,
-        R = rr + rand() * 42;
+        rr = 97 + rand() * 15 + 9 * glow + 6 * breath,
+        R = rr + rand() * 42 + 8 * glow;
       line(
         x + Math.cos(a) * rr,
         y + Math.sin(a) * rr,
@@ -413,7 +461,7 @@
         2,
       );
     }
-    for (let i = 0; i < 9; i++) star(290 + rand() * 350, 40 + rand() * 275, 4 + rand() * 6, milk);
+    for (let i = 0; i < 9; i++) star(290 + rand() * 350, 40 + rand() * 275, 4 + rand() * 6 + glow * 4, milk);
     token(v[1], x, y, 1.2);
     cat(197, 385, 1.35);
     path('M-8 381 L315 381 L360 417 H-8Z', fire);
@@ -425,6 +473,12 @@
       f = v[1];
     if (h === 0) {
       water(326);
+      c.save();
+      if (breath) {
+        c.translate(352, 310 - 9 * breath);
+        c.rotate(-0.037 * breath);
+        c.translate(-352, -310);
+      }
       path(
         'M150 332 Q225 302 258 214 Q282 137 390 155 Q504 163 553 245 Q603 332 482 363 Q292 410 150 332Z',
         ink,
@@ -449,6 +503,7 @@
           5,
         );
       token(f, 349, 77, 0.56);
+      c.restore();
     } else if (h === 1) {
       hills(283, ink, 2);
       for (let i = 0; i < 19; i++) {
@@ -466,7 +521,7 @@
         }
       for (let i = 0; i < 5; i++) token(f, 110 + i * 127, 70 + rand() * 60, 0.28 + rand() * 0.29);
     }
-    for (let i = 0; i < 14; i++) star(rand() * 720, 130 + rand() * 245, 3 + rand() * 7, milk);
+    for (let i = 0; i < 14; i++) star(rand() * 720, 130 + rand() * 245, 3 + rand() * 7 + glow * 4, milk);
     path('M-2 387 L196 349 L337 485 H-2Z', black);
     cat(153, 368, 0.48);
   }
@@ -486,12 +541,13 @@
       cat(251, 263, 1.22);
       for (let i = 0; i < 24; i++) {
         let t = i / 23;
-        dot(335 + t * 93, 152 + 20 * Math.sin(t * Math.PI) + t * 9, 1 + rand() * 1.3, ink);
+        dot(335 + t * (93 + breath * 10), 152 + 20 * Math.sin(t * Math.PI) + t * (9 - 33 * breath), 1 + rand() * 1.3, ink);
       }
-      at(460, 157, 1, () => {
+      at(460 + 14 * breath, 157 - 33 * breath, 1 + glow * 0.39, () => {
+        light(0, 0, 58);
         star(0, 0, 28, fire);
         star(0, 0, 16, milk);
-      });
+      }, breath * 0.2);
     } else if (n === 1) route(v[0]);
     else if (n === 2) giftScene(v);
     else ending(v);
@@ -522,7 +578,23 @@
     c.textAlign = align;
     c.fillText(text, x, y, max);
   }
-  function draw(canvas, v, forcePanel) {
+  function unit(n, low) {
+    return Number.isFinite(n) ? Math.max(low, Math.min(1, n)) : 0;
+  }
+  // Existing callers may pass a single panel index. A pose may also
+  // request one panel. Omitting it assembles the finished page at 3/3.
+  function draw(canvas, v, pose) {
+    const panel = typeof pose === 'number' ? pose : pose?.panel;
+    breath = unit(pose?.breath, -1); // normalized chest excursion
+    drift = unit(pose?.drift, -1);   // breathing-rate oscillator
+    glow = unit(pose?.glow, 0);      // pulse-rate oscillator
+    try {
+      compose(canvas, v, panel);
+    } finally {
+      breath = drift = glow = 0;
+    }
+  }
+  function compose(canvas, v, forcePanel) {
     c = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
     c.save();
     c.scale(canvas.width / 720, canvas.height / 480);

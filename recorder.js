@@ -247,6 +247,17 @@
       label('The End', 1321, 680, 68, red, 700, serif, 'center');
     }
     rect(42, 824, 1514, 2, '#c9c3b4');
+    if (state.living) {
+      label('LIVING COMICS', 42, 870, 22, teal, 700);
+      const channels = [['Chest', 'breath'], ['Breathing rate', 'drift'], ['Pulse', 'glow']];
+      channels.forEach(([title, key], index) => {
+        const active = ready && !state.still && Number.isFinite(state.pose?.[key]);
+        const status = state.still ? 'Art paused' : active ? 'Live' : 'Waiting';
+        label(title + ' · ' + status, [251, 491, 827][index], 870, 22, active ? teal : ink, active ? 700 : 500);
+      });
+      label('No face, audio or numeric rates saved.', 1556, 870, 21, ink, 500, sans, 'right', 467);
+      return;
+    }
     label('BLINKPRESS     /     HANDS-FREE STORY STUDIO', 42, 870, 20, teal, 700);
     label(
       'This video includes blink signals. No face or audio is recorded.',
@@ -376,13 +387,15 @@
         try { link.click(); } finally { link.remove(); }
         setTimeout(() => URL.revokeObjectURL(url), 60000);
         session = null;
+        const motionNote = s.living ? ' Animation used ' +
+          (s.animated.size ? [...s.animated].join(', ') : 'no additional signals') + '.' : '';
         const message = complete
           ? 'Three paired choices and the ending were shown. Check Downloads or save another copy.'
           : 'Partial take · ' + s.finalPrints + ' / 3 choices. ' + reason;
-        notify(message, false, complete ? null : { n: s.finalPrints, reason });
+        notify(message + motionNote, false, complete ? null : { n: s.finalPrints, reason });
         if (decodes && s.finalPrints === 3) {
           // A partial review never dispatches the success event.
-          const detail = { blob, route: s.finalRoute, filename: link.download, reason, ...s.check.complete };
+          const detail = { blob, living: s.living, motionNote, route: s.finalRoute, filename: link.download, reason, ...s.check.complete };
           window.dispatchEvent(new CustomEvent(complete ? 'blinkpress:completed' : 'blinkpress:partial', { detail }));
         }
       } catch {
@@ -395,9 +408,14 @@
     // canvas can lose its graphics context without blanking the recording.
     function paint(s, state, elapsed) {
       const key = state.route.join('.');
-      if (key !== s.key || s.art.ctx.isContextLost?.()) {
+      const pose = state.living && state.ready && !state.still ? state.pose : null;
+      if (!s.art || s.art.ctx.isContextLost?.()) {
         s.art = surface(1008, 672);
-        window.NightPost.draw(s.art.el, state.route);
+        s.key = null;
+      }
+      if (key !== s.key || pose || s.wasAnimated) {
+        window.NightPost.draw(s.art.el, state.route, pose || undefined);
+        s.wasAnimated = !!pose;
         if (!showsArt(s.art.ctx, 0, 0, 1008, 672)) throw Error('Missing artwork');
         s.key = key;
       }
@@ -428,6 +446,11 @@
         s.check.frame(now, state, visible);
         const bytes = await picture(shot);
         s.mux.add(bytes, at);
+        if (s.living && visible && !state.still) {
+          if (Number.isFinite(state.pose?.breath)) s.animated.add('chest motion');
+          if (Number.isFinite(state.pose?.drift)) s.animated.add('breathing rate');
+          if (Number.isFinite(state.pose?.glow)) s.animated.add('pulse rate');
+        }
         s.lastTime = at;
         if (visible) s.rendered = true;
         if (s.mux.bytes > 140 * 1024 * 1024) {
@@ -447,6 +470,7 @@
       try {
         const s = session = {
           sheet: surface(outputWidth, outputHeight), key: null, art: null,
+          living: read().living, animated: new Set(), wasAnimated: false,
           mux: new window.BlinkWebM(outputWidth, outputHeight), trace: [], started: performance.now(),
           check: new TakeCheck(window.BlinkSwitch, read()), lastTime: 0,
         };
