@@ -89,6 +89,42 @@
   <p id="quickStatus" role="status" hidden></p>
   <div class="quickActions"><button class="primary" disabled id="quickStart">Connect &amp; record</button><button class="done">Practice without camera</button></div>
 </dialog>
+<template id="pageCard">
+  <section class="passCard" aria-label="Story links">
+    <div class="passLead">
+      <div>
+        <b class="passRoute"></b>
+        <span class="passHint"></span>
+      </div>
+      <div class="passBtns">
+        <button type="button" class="invite"></button>
+        <button type="button" class="copyStory">Copy story</button>
+      </div>
+    </div>
+    <div class="passPrivacy">Copy a link with choices only. No video, blink data or account details.</div>
+    <div class="copyStatus" role="status"></div>
+    <input class="manualCopy" type="text" aria-label="Story link to copy" readonly hidden>
+    <details class="passQR" hidden>
+      <summary>Scan to play on a phone</summary>
+      <div class="qrLayout">
+        <canvas width="250" height="250" role="img"></canvas>
+        <div>
+          <b class="qrPrompt"></b>
+          <span class="qrRoute"></span>
+          <button type="button" class="qrMode">Show full story QR</button>
+        </div>
+      </div>
+    </details>
+  </section>
+</template>
+<dialog id="passDialog" aria-labelledby="passTitle">
+  <button class="x" aria-label="Close">×</button>
+  <div class="eyebrow">The Night Post &nbsp; / &nbsp; Camera off</div>
+  <h2 id="passTitle">Pass the page</h2>
+  <p>Invite someone to finish Pip’s delivery in a browser. They can play without a camera or account.</p>
+  <div id="passContent"></div>
+  <button class="done">Back to my comic</button>
+</dialog>
 <dialog id="takeReview" aria-labelledby="takeTitle" aria-describedby="routeTaken takeDetails">
   <button class="x" aria-label="Close">×</button>
   <div class="eyebrow">Local review &nbsp; / &nbsp; Camera off</div>
@@ -96,7 +132,8 @@
   <p id="routeTaken"></p>
   <video id="takeVideo" muted playsinline controls preload="metadata" aria-label="Review recording"></video>
   <p id="takeDetails"></p>
-  <p>Review the video before sharing. Only the video includes your blink trace. The PNG contains just your comic.</p>
+  <div id="takePass"></div>
+  <p>Review before sharing. The video includes your blink trace. The PNG contains only the comic.</p>
   <div class="quickActions">
     <button id="savePrint">Save comic PNG</button>
     <a id="takeSave" download>Save another copy</a>
@@ -109,6 +146,7 @@
 <p>Help Pip deliver the last spark of daylight. The marker moves through the choices and loops back. There’s no score or deadline.</p>
 <ol><li><b>Watch for your choice.</b> Blink once to hold it in place.</li><li><b>Blink again</b> within the confirmation window to print that panel. Let the window expire to cancel. Natural blinks can also trigger a hold.</li><li><b>Change your mind?</b> Pick Undo on the next pass. After three choices, save your comic as a PNG.</li></ol>
 <p>In camera-free practice, press <kbd>Space</kbd> twice to rehearse a pair. Press <kbd>Enter</kbd> on the page to select in one step with a switch. Or click any option. Arrow keys step through choices. Buttons keep normal keyboard controls when focused. Press <kbd>Esc</kbd> to end live input, or close an open dialog.</p>
+<p><b>Pass the page.</b> In practice or live play without recording, choose this after a panel to stop the camera and preview a link. A friend can continue online. With a complete comic, pass the ending or copy the whole story. During recording these options wait until review.</p>
 <p>Settings lets you slow the scan or adjust the time for a second blink. Use whichever input feels comfortable. You can finish a story with the camera off.</p><button class="primary done">Got it</button></dialog>
 <dialog id="settings" aria-labelledby="st"><button class="x" aria-label="Close">×</button><h2 id="st">Your pace</h2>
 <label>Time per choice<select id="speed"><option value="2000">2 seconds</option><option value="3200" selected>3.2 seconds</option><option value="5000">5 seconds</option><option value="8000">8 seconds</option></select></label>
@@ -133,6 +171,7 @@
 <div class="eyebrow">SmartSpectra · Adults only</div><h2 id="ct">Before the camera starts</h2>
 <p>Only continue for yourself, alone in frame, with a steady, well-lit camera. Starting live resets your current story. The local Node app uses the default webcam for blink detection. Your OS may ask for access. No microphone or face preview.</p>
 <p><b>On this device.</b> Images and face data stay on device under Presage’s policy. Blinkpress sends blink flags, times and status to this local tab, keeps signal history in memory and clears it on stop. Remember this device stores the key in your OS credential store until you remove it. The story stays until reset or reload. PNGs contain art and captions. Optional recordings contain blink data. Delete saved files yourself.</p>
+<p><b>Story links.</b> Copying is optional. Links contain the story and one to three choices. Anyone with a link can see those choices. Copies may remain in your clipboard, messages and browser history.</p>
 <p><b>Presage in the US.</b> Diagnostic telemetry is off. Authentication, model delivery and usage logging still involve credentials, device identifiers, IP and session metadata. Presage describes automatic AI Insights with Anthropic for derived measurements, excluding face data. It cannot be disabled. This app requests only blinks, sends no prompts and uses no Insights.</p>
 <details><summary>Retention, deletion and service terms</summary>
 <p>Presage may keep Insights for the account lifetime plus up to 60 days, usage/logs up to 365 days, backups up to 90 days, audit records up to seven years and de-identified data indefinitely. Exceptions apply. Contact support@presagetech.com for deletion. See <a target="_blank" rel="noopener noreferrer" href="https://presagetech.com/legal/privacy-policy#b">SDK privacy policy</a> and <a target="_blank" rel="noopener noreferrer" href="https://presagetech.com/docs/smartspectra-sdk/telemetry-and-privacy">telemetry</a>. Live input may use account credits.</p></details>

@@ -240,3 +240,37 @@ test('a checked ending still requires working encoding and first-frame playback'
   assert.deepEqual(reportTake({ ...session, error: 'Encoding failed' }, true),
     { status: 'Partial', reason: 'Encoding failed' });
 });
+
+const { pageLinks, canPass } = require('./app.js');
+test('a story handoff includes only confirmed choices and leaves the ending open', () => {
+  const base = 'https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/pip/';
+  const all = new Set();
+  for (let a = 0; a < 3; a++) {
+    assert.deepEqual(pageLinks([a]), { invite: base + (a + 1), story: null });
+    for (let b = 0; b < 3; b++) {
+      const invite = base + (a + 1) + (b + 1);
+      assert.deepEqual(pageLinks([a, b]), { invite, story: null });
+      for (let c = 0; c < 3; c++) {
+        const route = Object.assign([a,b,c], { blinks: 7, samples: 253, at: 12345 });
+        const links = pageLinks(Object.freeze(route));
+        assert.deepEqual(links, { invite, story: invite + (c + 1) });
+        all.add(links.story);
+      }
+    }
+  }
+  assert.equal(all.size, 27);
+});
+test('empty, malformed or out-of-range choices cannot produce a story link', () => {
+  for (const route of [undefined, null, '221', [], [1,,2], [1,2,1,2], [false], [NaN],
+    [3], [-1], [0.5], [1,'0'], [1,'0?key=x'], [{id:1}]]) assert.equal(pageLinks(route), null);
+});
+test('passing a page is available during practice and live play, never during guided capture or recording', () => {
+  assert.equal(canPass(0, false, false), false);
+  for (const n of [1,2,3]) {
+    assert.equal(canPass(n, false, false), true);
+    assert.equal(canPass(n, undefined, false), true);
+    assert.equal(canPass(n, true, false), false);
+    assert.equal(canPass(n, false, true), false);
+    assert.equal(canPass(n, true, true), false);
+  }
+});

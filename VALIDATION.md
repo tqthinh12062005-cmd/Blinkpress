@@ -100,18 +100,43 @@ The automated checks ran separately on Linux x64 with Node 24 and SmartSpectra 3
 | --- | --- |
 | Native library and SDK codec | Loaded the installed native binary and round-tripped a blink message. |
 | Device discovery | The SDK returned **0 cameras**. The strict check exited with code 2. No permission or account test was attempted. |
-| `npm test` | **65 passed, 0 failed** with controlled inputs. Four delayed observations from a period of invalid tracking produced zero choices. Three valid pairs in synthetic SDK messages produced three choices. |
+| `npm test` | **68 passed, 0 failed** with controlled inputs. Four delayed observations from a period of invalid tracking produced zero choices. Three valid pairs in synthetic SDK messages produced three choices. |
 | Local Chromium 141, synthetic events | A 940 ms source interval still paired when the browser received the edges more than 1.1 seconds apart. Enter and Space could not advance the story during recording. |
-| Local recorder, synthetic events | The latest Chromium run produced a 10-frame early stop (Partial), a 74-frame 3/3 take with interrupted tracking (Partial) and a 76-frame 3/3 take with uninterrupted tracking (Paired). All three silent 720p WebM files decoded. They were deleted after the test. |
+| Local recorder, synthetic events | An earlier Chromium run produced a 10-frame early stop (Partial), a 74-frame 3/3 take with interrupted tracking (Partial) and a 76-frame 3/3 take with uninterrupted tracking (Paired). All three silent 720p WebM files decoded. They were deleted after the test. |
 | Local review | Both finished stories allowed a byte-identical second copy and a separate 2880 × 1920 comic PNG. The interrupted take kept its explanation and Partial filename. Retry returned to the consent screen. |
 
 A regression test simulates a pause 505 ms after the story finishes. Recovery cannot change the check result. The earlier three-choice Partial take was made with the [earlier guided build](https://github.com/tqthinh12062005-cmd/Blinkpress/tree/3a301aad61d5ba51b10421f6ee29e2560e8f351b). The current build separates story completion from video status in the review dialog.
 
-The cleanly extracted desktop ZIP loaded SmartSpectra on Linux x64, checked the native codec and passed all 65 software tests. The Windows recordings above came from separate sessions. The Paired take shows recovery during play and a later pause after the ending check. The automated tests do not certify the camera or the account.
+The cleanly extracted desktop ZIP loaded SmartSpectra on Linux x64, checked the native codec and passed all 68 software tests. The Windows recordings above came from separate sessions. The Paired take shows recovery during play and a later pause after the ending check. The automated tests do not certify the camera or the account.
 
 Nine additional Chromium scenarios used simulated authorization, a test credential store and synthetic input. They covered registration navigation, successful sign-in and recording, a return visit with a saved key, opting out of storage, missing stable samples, storage errors, denied authorization and a mismatched callback. No actual account was created, no real API key was retrieved and OS credential persistence was not verified.
 
 The browser checks ran separately from `npm test`. The public replay uses previously recorded eye-tracker events. A successful test, a replay or a Paired filename alone cannot verify SmartSpectra on a physical camera.
+
+## Pass the page checks
+
+The published Windows [recording build](https://github.com/tqthinh12062005-cmd/Blinkpress/tree/33742c723626b1d0fcf18e75c6ceaa2d18840310) predates this feature. The invitation reproduces the first two choices in the footage. The chapter player pauses at about 11.35 seconds only when **Play & finish** is selected. **Play recording** leaves the full sequence intact.
+
+| Software test | Observed behavior |
+| --- | --- |
+| [Standalone studio](check-studio.py), Chromium 141 offline | 81 stories with 27 distinct endings, 117 undo operations, 117 incoming story links, the old ending link, four malformed fragments and five PNG exports passed. No external HTTP requests or page errors occurred. |
+| Keyboard and layout | Enter, arrows, Backspace, a 420 ms pair, an expired hold, scanning, reading panels, restoring the original and 320 px reduced-motion layout worked. |
+| [QR tables](build-qr.py) | ZBar decoded the exact public URL from all 117 web codes and 39 desktop codes. Enlarged codes and exported postcards matched their links when switching between invitation and full story at 320 and 1366 px. |
+| Desktop, simulated blink flags | With a 2 s scan and 450 ms pairs, Balloon → A flower → Pass the page stopped the simulated session and displayed the invitation for Pip 22. No copy or sharing occurred automatically. |
+| Recording, simulated blink flags | The pass action stayed out of the recording scan. Local review offered QR codes after a successful 3/3 recording and a 3/3 Partial with a pause 450 ms into the ending. Neither review changed the recording status. |
+
+To repeat the web checks, run these commands from a downloaded copy of the repository with Python 3.10+.
+
+```sh
+python -m pip install "playwright>=1.45" reportlab
+python -m playwright install chromium
+python check-studio.py
+python build-qr.py --check
+```
+
+The last command also requires Node 24 and the ZBar shared library (libzbar0 on Debian). It regenerates the two local tables, `qr-web.js` and `qr-desktop.js`, already embedded in the standalone studio and desktop art script. The app needs no QR service or camera to produce codes.
+
+**Scope.** These are software checks. A real-device retest should verify that a pair on **Pass the page** stops the physical camera, a phone scan opens the correct panels and the recipient can return a different ending. No independent participant results are claimed.
 
 ## Reproduce the portrait test
 

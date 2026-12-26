@@ -1,8 +1,8 @@
 # Blinkpress
 
-**Draw a four-panel comic with three pairs of blinks.** Pip has one last spark of daylight to deliver. You choose how he travels, what the spark becomes and who gets it. The finished page is yours to keep.
+**One person blinks. Another finishes the comic.** Pip has one last spark of daylight to deliver. I blinked to put him in a balloon and turn the spark into a flower. Who should get it?
 
-**[Watch the SmartSpectra recording](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/)** · [Change the ending](https://blinkpress-studio.pairedravioli32.chatgpt.site/?ending=22#play) · [Run the webcam edition](#run-the-desktop-smartspectra-edition) · [Read on DEV](https://dev.to/quc_thnh_trnh/blinkpress-draw-a-four-panel-comic-with-six-blinks-1p5k)
+**[Watch the SmartSpectra recording](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/)** · [Finish my page](https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/pip/22) · [Run the webcam edition](#run-the-desktop-smartspectra-edition) · [Read on DEV](https://dev.to/quc_thnh_trnh/blinkpress-draw-a-four-panel-comic-with-six-blinks-1p5k)
 
 [![A whale carries a garden beneath the moon. Four finished panels beside the live SmartSpectra trace at 14.275 seconds. Play the recording.](Blinkpress-Paired.jpg)](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/)
 
@@ -23,9 +23,19 @@ In this **17-second Windows recording**, follow the yellow `face.blinking.detect
 
 [Original WebM](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Paired.webm) · [MP4](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Paired.mp4) · [English descriptions](Blinkpress-Paired.vtt) · [Verify the files](VALIDATION.md#check-the-original-file) · [Recorder source](https://github.com/tqthinh12062005-cmd/Blinkpress/tree/33742c723626b1d0fcf18e75c6ceaa2d18840310)
 
+## Pass the page
+
+Choose **Play & finish** in the [chapter player](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/). The recording pauses just after the flower opens. Take over the last panel or keep watching to see my ending. You can also click or scan this postcard to jump straight in.
+
+[![Pip finds the last spark, takes a balloon and grows a flower. There is a blank panel for you.](Blinkpress-Postcard.png)](https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/pip/22)
+
+**Make your own invitation.** In the web studio choose a panel and select **Pass the page**. Copy the link, enlarge its QR code or download the illustrated postcard. After finishing, use **Share a postcard** to send the whole comic or leave the ending open again. Recipients can read the panels, try different endings and restore the original. Each person keeps their own copy. Edits never sync back automatically.
+
+**Start with blinks.** In manual desktop play with the camera on, choose **Pass the page** with a pair after the first or second choice. The camera stops and an invitation appears. For a guided recording, finish all three choices first. In local review, **Pass the ending** shares the first two decisions and **Copy story** includes all three. **Share video** is separate.
+
 ## Play in a browser
 
-**[Start a new comic](https://blinkpress-studio.pairedravioli32.chatgpt.site/)** or **[pick up at the last panel](https://blinkpress-studio.pairedravioli32.chatgpt.site/?ending=22#play)**. Try **The forest**, press **Backspace** to undo, then try **The town**. You can compare three endings without replaying the first two choices.
+**[Start a new comic](https://blinkpress-studio.pairedravioli32.chatgpt.site/)** or **[pick up at the last panel](https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/pip/22)**. Try **The forest**, press **Backspace** to undo, then try **The town**. You can compare three endings without replaying the first two choices.
 
 The web studio uses touch, keyboard or a switch mapped to Enter. It never opens the camera. Click an option, press 1–3 or use the arrows and Enter. To practice pairing, tap the red pad or press Space twice. One tap holds the marker. Wait to cancel. Try **Tune timing** for a different pace, spoken screen-reader announcements or hidden progress bars. Save your page as a 2880 × 1920 PNG.
 
@@ -67,7 +77,7 @@ Use `npm start` for manual mode. The printed loopback URL opens practice first. 
 ## Judge walkthrough
 
 1. **Inspect the signal.** Open the [chapter player](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/). Compare **Hold cleared** and **Fresh hold**. Then step from **A floating garden** to **Still live** and watch the sample count rise.
-2. **Try the interaction without an account.** Use [Change the ending](https://blinkpress-studio.pairedravioli32.chatgpt.site/?ending=22#play). Pause the scan, tap once and wait. The panel stays put. Tap twice about half a second apart to print. Undo and try another recipient.
+2. **Try the interaction without an account.** Use [Finish my page](https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/pip/22). Pause the scan, tap once and wait. The panel stays put. Tap twice about half a second apart to print. Undo and try another recipient.
 3. **Trace the code.** [sensor.cjs](sensor.cjs) requests only `MetricType.BLINKING` and orders stable samples from `decodeMetrics(buf).face.blinking`. [input.js](input.js) turns rising edges into holds and choices. [app.js](app.js) applies the choice to the story. [art.js](art.js) draws the result from three integers. [recorder.js](recorder.js) checks a second switch against the panel changes.
 4. **Repeat on hardware** using the [camera checklist](VALIDATION.md#hardware-acceptance-checklist). A separate [offline check](verify-recording.cjs) inspects both published videos without a key or npm installation.
 
@@ -81,6 +91,7 @@ Invalid tracking clears a hold. The next valid sample sequence needs a fresh low
 
 The creator chose to publish the Windows recordings and their previews. They show blink timing and counts. Public copies can persist in downloads, caches and Git history. The portrait and illustrated films and their reproduction scripts need no camera access. [Blinkpress-Local.html](Blinkpress-Local.html) contains the separate MediaPipe edition used by the drawing test. If you open it directly, webcam play is optional. The desktop Presage edition has its own consent flow.
 
+- **Story links and QR codes.** The app constructs a new link on the device using only a character and one to three choices, such as `#story/pip/22`. The QR contains the same link. No local URL, account ID, key, camera frames, blink timings or video go into it. The fragment stays out of the HTTP request. Anyone with the link can open or edit their own copy. The address may persist in browser history, messages and synced devices. Delete those copies and any downloads separately. There is no shared database or revocation switch.
 - **Before capture** each camera session requires an adult’s consent. The guided recorder asks for permission to process camera input and record the blink trace together. Manual mode asks separately before recording. The browser is a local controller. The native SDK opens the camera and uses no microphone. The local HTTP server is intended for one trusted computer. Do not expose it through a tunnel or reverse proxy.
 - **Account access.** Guided sign-in opens Presage in your browser. Blinkpress asks the [SmartSpectra MCP service](https://presagetech.com/docs/smartspectra-sdk/mcp-server) for `api_keys:read` and calls only `api_keys.get`. Sign-in uses a short-lived return identifier in this tab’s session storage. The local Node process handles OAuth tokens in memory. Blinkpress never requests your Presage password or rotates your key. You can instead supply your own key locally.
 - **Key storage.** Saving is off by default. With **Remember this device**, Blinkpress attempts to store the key after a stable sample under `Blinkpress.SmartSpectra` / `local-recorder-v1`. Linux requires Secret Service. If the store is unavailable, the app offers no plaintext file fallback. Anyone using your OS account may be able to reuse the entry. Choose **Forget saved key** before removing the app. This removes only the local entry. It leaves the Presage key and browser sign-in intact. A configured `SMARTSPECTRA_API_KEY` takes precedence in guided mode. Unset it before managing a saved entry. Browser password managers and credentials configured outside Blinkpress remain under your control.
@@ -92,7 +103,7 @@ The creator chose to publish the Windows recordings and their previews. They sho
 
 ## Tests and limitations
 
-The extracted desktop build passed **65 automated checks** on Linux x64 with Node 24. SmartSpectra 3.5.0 loaded and decoded a blink message. The SDK listed zero cameras in that environment. Separate Chromium tests exercised an early stop, a post-completion pause and a continuous ending with controlled events. The Windows recording above shows the guided recorder completing a separate three-choice session after tracking recovered. The project has no independent user study yet. See [results, limitations and hardware checks](VALIDATION.md#software-checks).
+The extracted desktop build passed **68 automated checks** on Linux x64 with Node 24. SmartSpectra 3.5.0 loaded and decoded a blink message. The SDK listed zero cameras in that environment. Separate Chromium tests exercised an early stop, a post-completion pause and a continuous ending with controlled events. The Windows recording above shows the guided recorder completing a separate three-choice session after tracking recovered. The recording predates Pass the page. The new camera action was exercised with simulated input only. Offline Chromium checks covered 81 stories and all 117 valid links. QR codes were decoded in software. I have yet to test scanning on a physical phone or conduct an independent user study. See [results, limitations and hardware checks](VALIDATION.md#software-checks).
 
 If no camera is listed, check the default device, close other camera apps and run `npm run doctor -- --require-camera`. If sign-in fails, verify your credits and blink access, then try **Use a key manually** locally. If tracking pauses, center one face in steady light. Stop if blinking feels uncomfortable.
 

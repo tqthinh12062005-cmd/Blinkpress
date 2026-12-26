@@ -1,5 +1,28 @@
 (() => {
   'use strict';
+  // A page is portable without a session. Construct the fragment from the
+  // illustration indexes alone. Never append the local URL, video or timings.
+  function pageLinks(route) {
+    if (!Array.isArray(route) || route.length < 1 || route.length > 3) return null;
+    let code = '';
+    for (let i = 0; i < route.length; i++) {
+      const value = route[i];
+      if (!Number.isInteger(value) || value < 0 || value > 2) return null;
+      code += value + 1;
+    }
+    const base = 'https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/pip/';
+    return {
+      invite: base + code.slice(0, 2),
+      story: code.length === 3 ? base + code : null,
+    };
+  }
+  function canPass(count, guided, recording) {
+    return count > 0 && count <= 3 && !guided && !recording;
+  }
+  if (typeof module === 'object' && module.exports) {
+    module.exports = { pageLinks, canPass };
+    return;
+  }
   const $ = (id) => document.getElementById(id);
   const { draw, caption, choices } = NightPost;
   const prompts = [
@@ -234,6 +257,71 @@
     showQuick(result ? 'Sign-in cancelled or expired. The camera stayed off. Try again when ready.' : '');
   }
   let reviewURL, reviewFile, reviewRoute;
+  function preparePass(host, route) {
+    host.replaceChildren();
+    const links = pageLinks(route);
+    if (!links) return;
+    const card = $('pageCard').content.cloneNode(true);
+    const invite = card.querySelector('.invite');
+    const story = card.querySelector('.copyStory');
+    const status = card.querySelector('.copyStatus');
+    const manual = card.querySelector('.manualCopy');
+    const names = route.map((n,i) => choices[i][n]);
+    card.querySelector('.passRoute').textContent = names.slice(0,2).join(' → ') + ' → ?';
+    card.querySelector('.passHint').textContent = names.length === 1
+      ? 'Give a friend the next two choices.'
+      : 'Give a friend the last choice.';
+    invite.textContent = names.length === 1 ? 'Copy invite' : 'Pass the ending';
+    story.hidden = !links.story;
+    async function copy(url, message) {
+      // Invoked only by the separate copy buttons, never by a blink.
+      manual.hidden = true;
+      manual.value = '';
+      invite.disabled = story.disabled = true;
+      try {
+        await navigator.clipboard.writeText(url);
+        if (status.isConnected) status.textContent = message;
+      } catch {
+        if (!status.isConnected) return;
+        status.textContent = 'Select and copy the link below with Ctrl+C or ⌘C.';
+        manual.value = url;
+        manual.hidden = false;
+        manual.focus();
+        manual.select();
+      } finally {
+        invite.disabled = story.disabled = false;
+      }
+    }
+    invite.onclick = () => copy(links.invite, 'Invite link copied. Your friend can finish online.');
+    if (links.story) story.onclick = () => copy(links.story, 'Story link copied · ' + names.join(' → '));
+    if (typeof window.renderStoryQR === 'function') {
+      const qr = card.querySelector('.passQR');
+      const canvas = qr.querySelector('canvas');
+      const toggle = qr.querySelector('.qrMode');
+      const routeLabel = qr.querySelector('.qrRoute');
+      const prompt = qr.querySelector('.qrPrompt');
+      let full = false;
+      function drawQR() {
+        try {
+          const url = full ? links.story : links.invite;
+          window.renderStoryQR(canvas, url);
+          prompt.textContent = full ? 'Read the whole comic' : 'Finish this comic';
+          routeLabel.textContent = full ? names.join(' → ') : names.slice(0,2).join(' → ') + ' → ?';
+          canvas.setAttribute('aria-label', 'QR code · ' + prompt.textContent + ' · ' + routeLabel.textContent);
+          toggle.textContent = full ? 'Show invite QR' : 'Show full story QR';
+          qr.hidden = false;
+        } catch { qr.hidden = true; } // Link copying works without QR support.
+      }
+      toggle.hidden = !links.story;
+      toggle.onclick = () => { full = !full; drawQR(); };
+      drawQR();
+      qr.open = host.id === 'passContent';
+      qr.ontoggle = () => {
+        if (qr.open && host.id === 'takePass') qr.scrollIntoView({ block: 'nearest' });
+      };
+    }
+    host.append(card);
+  }
   $('savePrint').onclick = () => {
     if (reviewRoute && $('takeReview').open) save(reviewRoute);
   };
@@ -250,6 +338,7 @@
     }
   };
   function clearReview() {
+    $('takePass').replaceChildren();
     if (!reviewURL) return;
     $('takeVideo').pause();
     $('takeVideo').removeAttribute('src');
@@ -269,6 +358,7 @@
     $('takeSave').download = detail.filename;
     $('takeTitle').textContent = paired ? '3/3 choices recorded' : '3/3 choices · Partial video';
     $('routeTaken').textContent = reviewRoute.map((v,i) => choices[i][v]).join(' → ');
+    preparePass($('takePass'), reviewRoute);
     $('takeDetails').textContent = paired
       ? detail.blinks + ' accepted blinks · All checks passed. Look for Blinkpress-Paired in Downloads.'
       : partial?.reason || detail.reason;
@@ -285,14 +375,18 @@
   window.addEventListener('blinkpress:completed', reviewTake);
   window.addEventListener('blinkpress:partial', reviewTake);
   const dialogOpen = () => Boolean(document.querySelector('dialog[open]'));
-  const labels = () =>
-    votes.length === 3
+  const passAvailable = () => canPass(votes.length, live?.guide, recorder.isRecording());
+  const labels = () => {
+    const result = votes.length === 3
       ? ['Save comic', 'Undo last panel', live ? 'Stop camera' : 'New story']
       : [
           ...choices[votes.length],
           ...(votes.length ? ['Undo last panel'] : []),
           ...(live ? ['Stop camera'] : []),
         ];
+    if (passAvailable()) result.push('Pass the page');
+    return result;
+  };
   const active = () => !live?.auto && !dialogOpen() && !document.hidden && !locked && (!live || ready);
   const key = (e) => e.target.closest('button,input,summary,select,a');
   const speed = () => Number($('speed').value);
@@ -390,6 +484,10 @@
             ? (paused ? 'Scan paused. Resume or use the arrow keys. ' : '') +
               'Blink once to hold a choice, then again ' + range + ' later to select.'
             : 'Click a choice or press Space twice (' + range + ' apart). Enter selects in one step.';
+    if (live && ready && !rec && labels()[focus] === 'Pass the page') {
+      $('action').textContent = (held ? 'Blink again' : 'Blink twice') +
+        ' to stop the camera and preview a story link. Nothing is sent.';
+    }
     for (let i = 0; i < buttons.length; i++) {
       const b = buttons[i],
         on = focus === i;
@@ -466,7 +564,8 @@
       b.className = 'pick' + (i >= 3 ? ' undo' : '');
       b.innerHTML = '<small aria-hidden="true"></small><span></span><em aria-hidden="true"></em><i></i>';
       b.querySelector('small').textContent =
-        text === 'Stop camera' ? '×' : text === 'Undo last panel' ? '↶' : '0' + (i + 1);
+        text === 'Stop camera' ? '×' : text === 'Undo last panel' ? '↶' :
+        text === 'Pass the page' ? '✉' : '0' + (i + 1);
       b.querySelector('span').textContent = text;
       b.addEventListener('click', () => choose(i, 'pointer'));
       return b;
@@ -498,6 +597,13 @@
   function choose(i, source) {
     if (live?.auto || locked || dialogOpen() || !Number.isInteger(i) || i < 0 || i >= buttons.length) return;
     if (recorder.isRecording() && source !== 'blink') return;
+    if (labels()[i] === 'Pass the page' && passAvailable()) {
+      if (recorder.isFinalizing()) return;
+      if (live) endLive('Camera stopped. Your comic is still here.');
+      preparePass($('passContent'), votes);
+      show('passDialog');
+      return;
+    }
     dropHold();
     scanAt = performance.now();
     if (live && labels()[i] === 'Stop camera') {
@@ -635,6 +741,7 @@
       }
       tapResult(r, now);
     }
+    if (!live) return; // A pair can stop the session and clear its counters.
     $('count').textContent = samples + (samples === 1 ? ' sample · ' : ' samples · ') + blinks + (blinks === 1 ? ' blink' : ' blinks');
     recorder.sample(msg.at, msg.closed);
   }
@@ -754,6 +861,7 @@
       $('quickStart').disabled = true;
     }
     if (d.id === 'takeReview') clearReview();
+    if (d.id === 'passDialog') $('passContent').replaceChildren();
     if (d.id === 'settings') {
       clearPace();
       $('pace').open = false;

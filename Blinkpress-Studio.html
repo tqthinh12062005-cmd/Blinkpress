@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fbf6eb">
-<meta name="description" content="Build an illustrated four-panel story with six taps. Play with Pip, Inky or Juniper, tune your timing, then watch a SmartSpectra session. No webcam needed.">
+<meta name="description" content="Finish a comic started with real blinks. Choose a twist, pass the page with a QR postcard, or watch the original SmartSpectra session. No camera needed here.">
 <title>Blinkpress · The comic studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 50'%3E%3Cpath fill='%23dd4725' d='M1 25Q25-7 49 25Q25 57 1 25'/%3E%3Ccircle cx='25' cy='25' r='11' fill='%23112833'/%3E%3Cpath d='M25 17L28 23L32 25L27 27L25 33L23 27L18 25L23 23Z' fill='white'/%3E%3C/svg%3E">
 <style>
@@ -396,6 +396,36 @@ nav #watchlink:hover{color:var(--red)}
 @media(max-width:820px){nav{justify-content:space-around;gap:4px}.head .brand{font-size:1.52rem}.toptools{gap:9px}nav a{min-height:46px}}
 @media(max-width:440px){nav a{font-size:.91rem}nav i{display:none}footer>div+div{flex-wrap:wrap;gap:4px 16px}.frame figcaption{gap:10px}figcaption span{padding-right:10px}#forkNote{font-size:.88rem}.toolbar{flex-wrap:wrap}.tile{width:clamp(31px,10vw,42px)}}
 @media(max-width:375px){.world{gap:4px;font-size:.85rem;padding-right:6px}.world canvas{width:25px;height:25px}#worlds{gap:4px}.proof{gap:4px}.pagebuttons{gap:2px}nav a{padding-inline:1px;font-size:.875rem}#presets{flex-wrap:wrap}#presets button{min-width:42%}}
+#letter{font-size:.99rem;color:var(--mid);margin-top:8px}
+#yourTurn{color:var(--red);margin-right:4px}
+#restorePage{min-height:26px;line-height:1.2;text-decoration:underline;text-underline-offset:3px;margin-left:6px}
+#mailRow{display:flex;align-items:center;gap:9px 16px;margin-top:15px;padding-top:12px;border-top:var(--line);justify-content:space-between;flex-wrap:wrap}
+#tryPass{display:flex;align-items:center;text-decoration:none;gap:9px;font-weight:700;font-size:.96rem;min-height:40px}
+#pass{background:var(--ink);color:#ffda74;padding:9px 16px;border-radius:7px;gap:10px}
+#pass:hover{background:var(--teal);color:white}
+#recap{gap:7px}#readList>div{display:flex;align-items:center;gap:15px;padding:12px 0;border-bottom:var(--line)}
+#readList canvas{width:38%;height:auto;border-radius:5px}
+#readList p{font:italic 1.17rem/1.4 var(--serif)}
+#postActions,#shareKinds{display:flex;gap:10px}
+#postActions button,#shareKinds button{flex:1;min-width:0;padding:9px 6px;font-size:.96rem;min-height:45px;margin:0}
+#shareKinds{border-radius:7px;border:1px solid #8a9c8e;padding:3px;gap:3px}
+#shareKinds button{min-height:34px;border-radius:5px}
+#shareKinds [aria-pressed=true]{background:var(--teal);color:var(--paper)}
+#card{display:block;width:min(100%,47vh);height:auto;margin:auto;border-radius:3px;box-shadow:0 0 0 1px #b9ae95,0 4px 8px #604a1a16}
+#shareNames{font-weight:700;font-size:.94rem;text-align:center;color:var(--teal);margin:12px 0 8px}
+#letterLink{display:block;border:1px solid #9aa498;background:var(--paper);width:100%;height:43px;border-radius:5px;margin:5px 0 12px;padding:8px;font:.86rem var(--mono)}
+.sharing label{font-weight:700;font-size:.94rem}#copied{color:var(--teal);margin:9px 0;font-size:.95rem;font-weight:700}
+#shareIdea{font-size:.97rem;text-align:center;margin:10px 0 13px}
+#shareKinds button:hover{color:var(--ink);background:var(--gold)}
+#content small{display:block;line-height:1.38}
+@media(max-width:480px){#pass{font-size:.91rem;padding:8px 10px}#tryPass,#recap{font-size:.88rem}#mailRow{gap:3px 7px;margin-top:9px;padding-top:6px}#postActions button{font-size:.91rem}#letter{font-size:.9rem;line-height:1.35}#readList p{font-size:1rem}#postActions svg{display:none}}
+@media(max-width:360px){#recap svg{display:none}#pass{padding:8px}#postActions,#shareKinds{gap:5px}}
+#qrTools{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 14px;margin:10px 0 6px}
+#qrTools #shareNames{margin:0}
+#zoomQR{font-size:.9rem;text-decoration:underline;text-underline-offset:3px;min-height:30px}
+#bigQR{display:block;width:min(100%,245px);height:auto;image-rendering:pixelated;margin:0 auto}
+#bigQR[hidden],#card[hidden]{display:none}
+
 </style>
 </head>
 <body>
@@ -407,7 +437,8 @@ nav #watchlink:hover{color:var(--red)}
 <main class="wrap">
 <section id="playArea">
 <div class="banner">
-<div><h1 id="title"></h1><p id="forkNote" hidden><span data-t="Pip has a flower and a balloon. You choose the ending.|Đã có khinh khí cầu và hoa. Bạn hãy chọn khung cuối."></span> <a href="https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/" data-t="Watch the original|Xem bản gốc"></a></p></div>
+<div><h1 id="title"></h1>
+<p id="letter" hidden><strong id="yourTurn"></strong> <span id="given"></span> <button class="lite" id="restorePage" data-t="Restore original|Về bản gốc"></button></p><p id="forkNote" hidden><span data-t="Pip has a flower and a balloon. You choose the ending.|Đã có khinh khí cầu và hoa. Bạn hãy chọn khung cuối."></span> <a href="https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/" data-t="Watch the original|Xem bản gốc"></a></p></div>
 <div id="worlds" role="group"></div>
 </div>
 <div class="columns">
@@ -419,6 +450,11 @@ nav #watchlink:hover{color:var(--red)}
 <div class="proof">
 <div class="thumbs" id="thumbs"></div>
 <div class="pagebuttons"><button id="undo" class="lite"><i data-icon="undo"></i><span data-t="Undo|Hoàn tác"></span></button><button id="reset" class="lite"><i data-icon="reset"></i><span data-t="Restart|Chơi lại"></span></button></div>
+</div>
+<div id="mailRow">
+ <a id="tryPass" href="#story/pip/22"><i data-icon="mail"></i><span data-t="Finish a story started with blinks|Vẽ tiếp truyện bắt đầu bằng chớp mắt"></span> →</a>
+ <button id="recap" hidden class="lite"></button>
+ <button id="pass" hidden><i data-icon="mail"></i><span id="passText"></span></button>
 </div>
 </div>
 <div class="right">
@@ -2144,6 +2180,8 @@ window.viBooks = [
 // icons.js
 // Ink sketches for the controls and the 27 objects in the three books.
 const drawings={
+mail:'M3 4H21V20H3ZM3 6L12 13L21 6M3 19L9 11M21 19L15 11',
+link:'M10 13a4.5 4.5 0 0 0 6.6.3l3.1-3.1a4.5 4.5 0 0 0-6.4-6.4L11.5 5.6M14 11a4.5 4.5 0 0 0-6.6-.3l-3.1 3.1a4.5 4.5 0 0 0 6.4 6.4l1.8-1.8',
 book:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20',
 wave:'M2 12H6L9 4L13 20L16 8L18 12H22',
 help:'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M9 9A3.05 3.05 0 1 1 13.5 11.6Q12 12 12 14M12 17H12.02',
@@ -2191,7 +2229,7 @@ function icon(s,n=19){return '<svg width="'+n+'" height="'+n+'" viewBox="0 0 24 
 
 
 // app.js
-// All playing and replay state is held in this page, and disappears on reload.
+// Reloading clears local edits. A shared fragment restores only the choices it names.
 const $=id=>document.getElementById(id);
 const worlds=[Object.assign(NightPost,{name:'The Night Post',hero:'Pip',prompts:['How will Pip travel?','What will the spark become?','Who gets the delivery?']}),Coral,Grove];
 const preferred=new URLSearchParams(location.search).get('lang');
@@ -2241,6 +2279,308 @@ function saveSheet(k,values){
    announce(t('Comic exported.','Đã xuất truyện.'));
  },'image/png');
 }
+// Generated by build-qr.py using ReportLab. Only predefined story URLs can render.
+;(() => {
+  'use strict';
+  const prefix = "https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/";
+  const grids = {
+      "pip/1": "/oRMS7/BKqB9EG6QbLCrt0G218XbqrqAuuwXKaSxB/qqqqr+AMncNAB/ewV8GLZAjlX9XvwJVrgfM/mgMpdx6u7ccaei0p/Puv3WczhjuLZgeuMQHf3WpHAU1t1Ek4yFOwKncKUBADszeGlvytypb+9oEdlhAVtCpTdZJtVFdQMg57KHtnSggISoGyDqdTWfoWWGUHTDuiXN7pn4qInhK9edFPmSHxDk/oBcmeBE/6XHHOvQWs3LMRuqGisv9dasCHK66yRCy/kFlA5BWv5jzHQ+AA==",
+      "pip/2": "/gQIS7/BVgamUG66GIZrt0Wyl8XbpSx70uwQRBJpB/qqqqr+AH8HWQB2FrOnA3ZAjlX9QsrSOw7cnk97XyPx6u7cdgF1/ykU329tHo5jubZgelfKcEsNyOTvu2uEg5WFOxQ4VVPabKvqFd+3Q82pb+29fG+6bOqZyIGCB9VFdQN+igRc29L77TJzcqDqdTWULFvdPcAIV1MWgpn46IngQlFWeU9Lc6Y/+wB+m+BE/5MVcGsQWzPQEaumGCsv9dV3dcRi6pKZpk8FlA5BWv44ocLlAA==",
+      "pip/3": "/oBMS7/BGpB9EG6YbTCrt03+l8XbqpiguuwXKaSxB/qqqqr+AMncNAB/ewV8GLJAjlX9TvwJVrgHs/mgMpOxYm7cc4cuUp/PurvWczhji4ZgeuMADf3WpFA01t1Em52FOwKrNKUBAT8VeGlvTsypb+/sEdlhAVlCpTdZJ9VFdQNg57KHtnSggISoEqDqdTWbYWUGUHbjNiXN7pn+qInhK8SdFPmSHgDk/oBeueBE/6RGHevQVs3LMRuqHgsv9detGHK66yRCy/kFlA5BWv5jzHQ+AA==",
+      "pip/11": "/naXZj/BeBx10G6ZUTrrt1UDVNXbrbwQ8uwShrxRB/qqqqr+AYsk1wBeuzO1bW40AQmMt979H5yEvvBjvKUqhlCHHEletVH2vk35N6oCX7khvYsSRclEogr1eOWbvjpGVqinF+c55b8+PvsnCvH5qPO52G3zSUPh5w+5S09SGLScDaG/VfbvgBbhLDyasinp6FEcGVRAeNluYy8B4187yHmWx3fDOpO9+gBvftxFP5FUTetQVPkksSurc7+/ndWWyuyC6S4T72sFX5Iwnf59g1CsAA==",
+      "pip/12": "/jaTZj/BSQ110G6QQLrrt1nDFNXbrZwQ8uwShrxRB/qqqqr+AYsk1wBeuzO1bS40AQmMtN79H5ycPvBjvKHqhlCHHkkW9VH2vm35N6oCTZkhvYsCVclEogr1eOWbv7LGVqirk2c55bd+HvsnhuH5qPO52G3zSWLh5w+5a09SGLTYDaG/VfbvgBbhPLyasinlqNmcGVRAvFluYy8Bg387yHum53fDOpO9+gBNftxFP5jETetQVDHksSurM7+/ndWXyuyC6S4T72sFX5Iwnf59g1CsAA==",
+      "pip/13": "/oRMC7/BO6FNEG6Qfairt01yE8XbrLiiuuwVCISxB/qqqqr+AAUcNAB/H6H8GPZFxhX9fPpvVrgeMMiAMpcx62Zcdedi1t/PmrmQEzhzmoVQeq+QDO3WrDAU9t1A0pSdOwabNGkBAC13Wmlvxf2Yb+9tkUlhARgCaTdaJvmJdQJk7i+HtlSmpISoA6DrdTWfIf2OUHSD8mGN7pn+runhK8a+BPmKDwH0/oB8mcBE/7TOBOvQWkGHMRuoPAlv9devKWK667xay/kFmI5BWv5vynQ+AA==",
+      "pip/21": "/sAIC7/BCoJNEG6BbCirt01208XbrriiuuwVCISxB/qqqqr+AAUcNAB/H6H8GLJFxhX9T/pvVrgfsMiAMpdx6+ZcdcdqFt/PmvvQEzhzmaVQeq+BDO3WrBA29t1Aw5WdOwabvCkBACt1GmluRPyIb+8tkUlhAXgCaTdaB/mJdQIg7i+HtnSmpISoAqDrdTWbYf0OUHajdiGN7pnazunhK8e+JPmKHwH0/oB8u8BE/7XPBevQVokHcRusHAlv9dauOWK667xay/kFmI5BWv5vynQ+AA==",
+      "pip/22": "/oAMC7/BO5NNEG6Ifairt0G2k8XbrpiiuuwVCISxB/qqqqr+AAUcNAB/H6H8GPJFxhX9TPpvVrgHMMiAMpOx6+Zcd8ciVt/PmtvQEzhzi4VQeq+RHO3WrBA29t1Awh0dOwaXOKkBACM1OmluyOyIb+8tkUlhAVkCaTdaJ/mJdQJk7i+HtnSmpISoEiDrdTWXIXWOUHajsqGN7pnarsnhK8WOBPmKHwH0/oBeu8BE/7xfBevQVkHHcRusXAlv9davOWK667xay/kFmI5BWv5vynQ+AA==",
+      "pip/23": "/oQIC7/BKrFNEG6BZCirt0l2U8XbrpiCuuwVCISxB/qqqqr+AAUcNAB/H6H8GLZFxhX9TfpvVrgGsMiAMpOx62Zcd+dult/Pmp3wEzhzm4VQeq+RDO3WrBI09t1Awo2dOwaffCkBASt1WmlvTOyYb+9rkUlhARsCaTdaB/mJdQJg7i+HtkSmpISoCiDrdTWf4XUOUHaDcqGN7pn+7unhK/auBPmKDgH0/oBem8BE/7THBevQVglHcRusPglv9davOWK667xay/kFmI5BWv5vynQ+AA==",
+      "pip/31": "/sRMC7/BK6JNEG6YdCirt0U608XbrLqiuuwVCISxB/qqqqr+AAUcNAB/H6H8GPZFxhX9bvpvVrgfsMiAMpcxY2Zcdefq1t/PmpmwEzhzq5VQeq+QHO3WrBI29t1A252dOwaTsGkBAClRGmluSf2Ib++vkUlhAXkCaTdaJ/mJdQJk7i+HtmSmpISoAqDrdTWfYXUOUHaDeuGN7pncjunhK+SuJPmKHxH0/oBcmcBE/7RHBevQVsHHMRuoGilv9davOWK667xay/kFmI5BWv5vynQ+AA==",
+      "pip/32": "/jKTZj/BeT110G6YQTrrt1WLVNXbrb4w8uwShrxRB/qqqqr+AYsk1wBeuzO1bSo0AQmMpN79H5yEvvBjvKUqDtCHHGmadVH2viv5N6oCfqkhvYsSRclEoirVeOWbt6PGVqin12c55LNYHvsnAvH5qPM92G3zSWDh5w+5ak9SGLSYDaG/VfbvgBbhNTyasinhaNkcGVZgMFluYy8Hg387yGim53fDO4O9+gBPXtxFP5lFTOtQWDHksSurN5+/ndSW2uyC6S4T72sFX5Iwnf59g1CsAA==",
+      "pip/33": "/jaXZj/BaB910G6RWLrrt11LlNXbrb4Q8uwShrxRB/qqqqr+AYsk1wBeuzO1bW40AQmMpd79H5yFPvBjvKUqDlCHHEnWtVH2vm3ZN6oCbqkhvYsSVclEoijXeOWbtzNGVqivk+c55bsYfvsmhvHpqPN72G3zSSLh5w+5Sk9SGLScDaG/VcbvgBbhLTyasinpqNmcGVZA8FluYy8jw187yFuG53fDKoO9+gBPftxFP5HdTOtQWHlksSurVZ+/ndSW2uyC6S4T72sFX5Iwnf59g1CsAA==",
+      "pip/111": "/oQIS7/BOJJ9EG6JZTCrt0Xyl8Xbqv7guuwWGqSxB/qqqqr+AIkYNAB/Mw/8GLZM19X9TvxvdrgPs9mgMpOxc35cc6dqUp/Pmvu2czlzqqZgevcBHf3WnjI21t1A85WFOwCr+KUBATV1eGlvzt+pb+9vkElhAVrKaTdYJtMjdQIk+q+HtkSmooSoA6DbdTWXIWWG0HbDsmUN7pm+yOnhO+StJPmOnwD0/oBcmeBE/6TPnOvQVs3LMRusXGtv9dSsCGK66qXay/kFlIJBWv5rpnQ+AA==",
+      "pip/112": "/kBMS7/BVRemUG6ygAZrt0m6F8XbpWob0uwRdxJpB/qqqqr+AD/DWQB2XrknAzJM19X9ccq0Gw7Enm97Xyfxe/5cdCE5fykU/ysNPo9zuJZAekPLcEsN8oTNu2uA4gQFOxY8ndPabK3KVd+2xt+pb+0+/f+6bKoRBIGDJtMjdQJ+lxlc29D9zzJzeqDbdTWUrFPdvcAomxPWgpn+yOngUnB2SU9X8rYv+wB8m+BE/4qEcWsQV3OQUaukeCtv9ddnZdRi6xMBpk8FlIJBWv4wy8LlAA==",
+      "pip/113": "/sBMS7/BC7B9EG6RZTCrt006F8Xbqv7guuwWGqSxB/qqqqr+AIkYNAB/Mw/8GLJM19X9f/xvdrgHs9mgMp9x835cc6eikp/PmvmWczlzm7ZAevcAHf3WnhIU1t1A+xyFOwCn8KUBADNXGGluR9+5b+9vkElhAXjKaTdYBtMjdQIg+q+HtmWmooSoE6DbdTWTIWUG0HbjcmUN7pmY6OnhO8adJPmOnxD0/oB+u+BE/7THnOvQXk1LMRuqektv9dS9CGK66qXay/kFlIJBWv5rpnQ+AA==",
+      "pip/121": "/nLXJj/Bag1F0G6JUCLrt1VDENXbq/py8uwRlJxRB/qqqqr+AQcg1wBel521bWo9EMmMhNj9P5yUveFDvKGqHsiHGika8RH2vkn/V6sCf5oRvdODRNlEkArVWOWbn6veVq6fn6s55a98fPsmhdPYqPP92W3zSUMp5w+7a2X4GLTYGSG/VdbvhhbhNDyqsinpKMmUmVYg+N3uYy9lxX872Gil53fHu5K9+gBPXvxFP4nN1etQWD3osSuvcd2/ndaV6+yC6DeT72sFU54wnf5571CsAA==",
+      "pip/122": "/jaTJj/Baj5F0G6J2KLrt1kLkNXbqdhS8uwRlJxRB/qqqqr+AQcg1wBel521bW49EMmMltj9P5yEveFDvKXqFkiHGAmSsRH2vi+fd6sCbaoxvdOSRNlEkAr1WOWbjjpeVq6Tl2s55aEYPPsnjdPYqPN/2W3zSQEp5w+7a2X4GLTYGSG/VfTvhhbhLTyqsinh6EkUmVYAvB3uYy8lxX872Eql53fHu5K9+gBvXPxFP5FdVetQVDVosSuvVZ2/ndeF6+yC6DeT72sFU54wnf5571CsAA==",
+      "pip/123": "/jaTJj/BWS9F0G6RUCLrt12LkNXbq/py8uwRlJxRB/qqqqr+AQcg1wBel521bW49EMmMtdj9P5ycveFDvK1qnsiHGinSMRH2vkvfV6sCTooxvdOCRNlEkCr3WOWblyLeVq6Tl6s55KleHPsnDNPIqPP92W3zSWEp5w+7S2X4GLTcGSG/VffvhhbhJDyqsintKMkUmVYAON3uYy9D5X872EqV53fHu4K9+gBtfPxFP5nF1etQUL1osSupV/2/ndaE6+yC6DeT72sFU54wnf5571CsAA==",
+      "pip/131": "/sAIS7/BGKF9EG6JbTCrt0HyF8Xbqt7AuuwWGqSxB/qqqqr+AIkYNAB/Mw/8GLJM19X9TPxvdrgWs9mgMpdxc/5ccYdu0p/Pmp2WczlzqIZgevcRHf3WnjA01t1A8o2FOwCvOKUBADV1OGluxs+5b+8pkElhATnKaTdYJtMjdQJk+q+HtnSmooSoCyDbdTWToe2G0HbjtuUN7pma6OnhO9W9BPmOjgD0/oB+ueBE/6XHnOvQVk2LMRusfmtv9dStCGK66qXay/kFlIJBWv5rpnQ+AA==",
+      "pip/132": "/oRMS7/BGJJ9EG6J5bCrt026l8XbqPzguuwWGqSxB/qqqqr+AIkYNAB/Mw/8GLZM19X9XvxvdrgGs9mgMpMxe35cc6fmkp/Pmvv2UzlzurZAevcAHf3WnjAU1t1A4xwFOwCjMGUBADsReGlvzs+5b++rkElhAXvKaTdYJtMjdQJk+q+HtlamooSoEiDbdTWbYW0G0HbD8iUN7pna6OnhO/e9BPmOjgD0/oBeu+BE/71XHOvQWkULMRusWitv9dW9CGK66qXay/kFlIJBWv5rpnQ+AA==",
+      "pip/133": "/oRMS7/BK4N9EG6RbTCrt0k6l8Xbqt7AuuwWGqSxB/qqqqr+AIkYNAB/Mw/8GLZM19X9ffxvdrges9mgMpux8/5ccYemEp/Pmp+2czlzmZZAevcQHf3WnhAW1t1A+gSFOwCjMKUBATNXWGlvT8+pb+8pkElhARvKaTdYBtMjdQJg+q+HtlWmooSoGyDbdTWXoe0G0HbDduUN7pm8yOnhO/eNBPmOjhD0/oBcm+BE/7XPnOvQXs0LMRuqWEtv9dS8CGK66qXay/kFlIJBWv5rpnQ+AA==",
+      "pip/211": "/jKXJj/BSgxF0G6RWCLrt12HENXbqfpS8uwRlJxRB/qqqqr+AQcg1wBel521bWo9EMmMttj9P5yUveFDvKHqHsiHGile8RH2vk2fV6sCbLoRvdOSVNlEkCj1WOWbjjpeVq6XU2s55KE+XPsmgNLYqPP72W3zSWEp5w+7amX4GLSYGSG/VcbvhhbhLTyqsinlqMmUmVQgvJ3uYy9l5V872FqFx3fHupK9+gBPXPxFP4BU1OtQVL3o8SurM92/ndeU++yC6DeT72sFU54wnf5571CsAA==",
+      "pip/212": "/nbTJj/BSj9F0G6R0KLrt1HPkNXbq9hy8uwRlJxRB/qqqqr+AQcg1wBel521bW49EMmMpNj9P5yEveFDvKWqFkiHGAnWsRH2viv/d6sCfooxvdODVNlEkCjVWOWbn6veVq6bW6s55K9aHPsniNLYqPN52W3zSSMp5w+7amX4GLSYGSG/VeTvhhbhNDyqsintaEkUmVQA+F3uYy8l5V872HiFx3fHupK9+gBvXvxFP5jEVOtQWLVo8SurF52/ndaE++yC6DeT72sFU54wnf5571CsAA==",
+      "pip/213": "/kAIS7/BdxamUG67EQZrt0k+V8XbpWgb0uwRdxJpB/qqqqr+AD/DWQB2XrknA3JM19X9Y8q0Gw7EHm97Xyvx835cdAF1vykU/2stHo9zmrZAekPacEsN8obvu2uA6wWFOxY41VPabKOOdd+2zs65b+26/f+6bMkRBIGDJ9MjdQJ+lxlc28P9zzJzeiDbdTWYrFtdvcIonxPWgpmYqOngUkBWSU9X86Yv+wBcueBE/4IV8GsQX7NQEaumeEtv9ddmddRi6xMBpk8FlIJBWv4wy8LlAA==",
+      "pip/221": "/qfGcz/BVquekG6pjr6Lt164ryXbrsYjMuwS+SqJB/qqqqr+AbH7ugBrUIHEr9TC7zZzcsSM+ID3EFeY0RB/S53STY/N3KcveXHukLb5gWXuQs/zg8U1fJ4uNVNO2ueLA/gAul3ig7UPu+dR4z0nVw+KHnGCjvLyirlgHzCtTeGGdJdkOFqeQQqQ4gNVTdYYL11lXkrrFas1Dnow0Cpuse5uisG2fY7M/QBSowPG/7W1E+swScPzkZuuJojvzdFOllpa6yviKHcFrGHPYv4IKEzdgA==",
+      "pip/222": "/jbXJj/Bey5F0G6YwSLrt10P0NXbq/hy8uwRlJxRB/qqqqr+AQcg1wBel521bS49EMmMp9j9P5ycPeFDvKFqFkiHGgme8RH2vgv/d6sCbKoxvdOTRNlEkCjVWOWbniNeVq6X3ys55KcaPPsnBMLYqPN52W3zSQIp5w+7SmX4GLTcGSG/VeTvhhbhJLyqsinhKMGUmVQAPN3uYy8lhX872Hq153fHupK9+gBNXvxFP5FUVOtQWH2o8SurV52/ndaF++yC6DeT72sFU54wnf5571CsAA==",
+      "pip/223": "/oAMS7/BK7F9EG6JbTCrt0X+F8XbqP7AuuwWGqSxB/qqqqr+AIkYNAB/Mw/8GLJM19X9TfxvdrgHs9mgMp8x835cc6fmkp/Pmv32czlziJZAevcRDf3WnjA01t1A6o0FOwCvPGUBAT0VOGluQt65b+9pkElhAVrKaTdYB9MjdQJg+q+HtnWmooSoCqDbdTWfoWUG0HTjNiUN7pmYyMnhO/S9BPmOnhD0/oB+ueBE/71enevQUs1LcRuuOEtv9dW8GGK66qXay/kFlIJBWv5rpnQ+AA==",
+      "pip/231": "/naXJj/Baj9F0G6RUCLrt1mHkNXbqdpy8uwRlJxRB/qqqqr+AQcg1wBel521bW49EMmMtNj9P5yNveFDvKUqHkiHGAlacRH2viu/V6sCbpoRvdOCVNlEkCr3WOWbjyJeVq6Tk2s55aE+HPsniMLIqPO92W3zSQIp5w+7amX4GLTYGSG/VfbvhhbhJbyqsinhKEGUmVQAuB3uYy9BxV872GuV53fHq5K9+gBtfPxFP4Fc1OtQVD2o8SurEd2/ndeV++yC6DeT72sFU54wnf5571CsAA==",
+      "pip/232": "/jLTJj/BagxF0G6R2KLrt1XPENXbq/hS8uwRlJxRB/qqqqr+AQcg1wBel521bWo9EMmMptj9P5ydveFDvKFqFsiHGinSMRH2vk3fd6sCfKoxvdOTVNlEkCrXWOWbnrPeVq6fm6s55a9aXPsmgMLIqPM/2W3zSUAp5w+7amX4GLTYGSG/VdTvhhbhPLyqsinp6MEUmVQg/N3uYy8BxV872EmV53fHq5K9+gBNfvxFP5nMVOtQWDUo8SurNZ2/ndaF++yC6DeT72sFU54wnf5571CsAA==",
+      "pip/233": "/oQIS7/BOpN9EG6AdLCrt00+18XbqP7guuwWGqSxB/qqqqr+AIkYNAB/Mw/8GPZM19X9TPxvdrgGM9mgMp8x8/5cc4eqUp/PmrvWczlzmJZAevcRHf3WnjI21t1A6h2FOwCneOUBADVVWGlvxt6pb+8vkElhARjKaTdYJ9MjdQJk+q+HtkWmooSoEqDbdTWXYWWG0HTD9iUN7pm8iOnhO8edBPmOjxD0/oB+meBE/7XGnevQUoXLcRuuWktv9dW8GGK66qXay/kFlIJBWv5rpnQ+AA==",
+      "pip/311": "/oAIS7/BCKJ9EG6BZLCrt0m618XbqtzAuuwWGqSxB/qqqqr+AIkYNAB/Mw/8GLJM19X9XvxvdrgXM9mgMpdx+/5ccYfm0p/Pmr22czlzmZZgevcRDf3WnhIW1t1A+4SFOwCnvKUBADFTeGlvSs+pb+/rkElhAVjKaTdYJ9MjdQJk+q+HtkSmooSoCiDbdTWT4WUG0HTjPmUN7pm4yOnhO/etJPmOnhD0/oBeueBE/6VOnevQWs3LMRusWEtv9dWtGGK66qXay/kFlIJBWv5rpnQ+AA==",
+      "pip/312": "/nKXJj/Bax9F0G6IyKLrt1mDkNXbqdpy8uwRlJxRB/qqqqr+AQcg1wBel521bSo9EMmMhdj9P5yEveFDvKXqnsiHGClWcRH2vkmfd6sCTLoxvdOSRNlEkCrVWOWbh6PeVq6TV+s55K1+HPsnhdPYqPP72W3zSSIp5w+7SmX4GLTcGSG/VfTvhhbhNDyqsinpaMEUmVQg9J3uYy8jpV872FuVx3fHuoK9+gBPfPxFP5lMVOtQWP2osSuvEb2/ndaF++yC6DeT72sFU54wnf5571CsAA==",
+      "pip/313": "/sRMS7/BO4B9EG6ZZLCrt0FyV8XbqtzAuuwWGqSxB/qqqqr+AIkYNAB/Mw/8GLZM19X9b/xvdrgfM9mgMpuxe/5ccYcuEp/Pmr+WczlzqIZAevcQDf3WnjI01t1A8w2FOwCrtKUBATdxGGluw8+5b+/rkElhAXrKaTdYB9MjdQJg+q+HtmWmooSoGiDbdTWX4WWG0HTD/mUN7pme6OnhO9WdJPmOngD0/oB8m+BE/7VGnevQUk1LMRuqfmtv9dW8GGK66qXay/kFlIJBWv5rpnQ+AA==",
+      "pip/321": "/kAMS7/BVAWmUG6zGIZrt0V6l8Xbp0ob0uwRdxJpB/qqqqr+AD/DWQB2XrknA3JM19X9cMq0Gw7Unm97XyOx+/5cdiF1/ykU/yttHo9zi7ZgekPacEsN8qTNu2uA+gwFOxYwVZPaba/INd+3xt+pb+04/f+6bMsRBIGDB9MjdQJ6lxlc2/L9zzJzeqDbdTWU7FtdvcIol1PWgpm4qMngUkNGaU9X86Yv+wB8ueBE/5oF8GsQV7PQUaukGEtv9dd3ddRi6xMBpk8FlIJBWv4wy8LlAA==",
+      "pip/322": "/gRIS7/BVDamUG6zkAZrt0kyF8XbpWg70uwRdxJpB/qqqqr+AD/DWQB2XrknA3ZM19X9Ysq0Gw7Enm97Xyfx835cdAH9vykU/00NPo9zmYZAekPLcEsN8qTtu2uA652FOxY8XVPabaGsdd+2zt+pb+26/f+6bIkRBIGDB9MjdQJ6lxlc29D9zzJzY6DbdTWcLNvdvcII05PWgpn4qMngUmFGaU9X86Yv+wBcu+BE/4KVcGsQW7tQUaukPAtv9dZnddRi6xMBpk8FlIJBWv4wy8LlAA==",
+      "pip/323": "/oRIS7/BCpF9EG6QdTCrt02yF8XbqvzAuuwWGqSxB/qqqqr+AIkYNAB/Mw/8GPZM19X9bPxvdrgHs9mgMp9xe/5cc4dmUp/Pmp+WczlzuqZAevcAHf3WnjI01t1A8oUFOwCnMCUBAT8xOGluT9+5b+/rkElhAVvKaTdYJ9MjdQIk+q+HtmWmooSoCqDbdTWboe0G0HTDOuUN7pmeiMnhO9etBPmOngD0/oBem+BE/7zWnevQUoWLMRuqPmtv9dW9GGK66qXay/kFlIJBWv5rpnQ+AA==",
+      "pip/331": "/sQIS7/BKJF9EG6BbLCrt026V8XbqvzguuwWGqSxB/qqqqr+AIkYNAB/Mw/8GLZM19X9XPxvdrgOM9mgMpOx+35cc6fiUp/PmtuWczlzm7ZgevcBDf3WnhAU1t1A+pyFOwCjfKUBATFTOGluQt+5b++tkElhATvKaTdYJ9MjdQIk+q+HtnSmooSoAqDbdTWXYe0G0HTDOuUN7pmc6OnhO8a9BPmOjxD0/oB8meBE/6RGnevQWk2LMRusektv9dWsGGK66qXay/kFlIJBWv5rpnQ+AA==",
+      "pip/332": "/jaXJj/BSyxF0G6IwKLrt12DENXbqfpS8uwRlJxRB/qqqqr+AQcg1wBel521bS49EMmMh9j9P5ydveFDvKEqnkiHGglS8RH2vi+/d6sCTpoxvdOCRNlEkCjXWOWbhrveVq6Xl+s55a1+XPsmjcPIqPO92W3zSUEp5w+7SmX4GLScGSG/VcTvhhbhPLyqsint6EkUmVQA8B3uYy8HhV872GqF53fHq4K9+gBtXPxFP5hEVOtQWH3osSuvM72/ndaE++yC6DeT72sFU54wnf5571CsAA==",
+      "pip/333": "/oBMS7/BG7N9EG6ZbLCrt0Vy18XbqvzguuwWGqSxB/qqqqr+AIkYNAB/Mw/8GLJM19X9bfxvdrgGM9mgMp9xe35cc6cqkp/Pmtm2czlzqqZAevcADf3WnjA21t1A8hWFOwCvdKUBADdxWGlvy9+pb++tkElhARnKaTdYB9MjdQIg+q+HtlWmooSoEqDbdTWTYe2G0HTj+uUN7pm6yOnhO+SNBPmOjwD0/oBeu+BE/7ROnevQUs0LMRuqXGtv9dW9GGK66qXay/kFlIJBWv5rpnQ+AA==",
+      "inky/1": "/oQID7/BKqFPEG6Ifagrt0H6k4XbrJqimuwVCISxB/qqqqr+AAUcNAB/H6H8GPZFxhX9TfpvVrgHMMiAMp8x62ZUd8dmlt/PmtvQEThzqLVTeq+QDO3WrDI29t1Awwycuwaf/OkBASs1emlvxe2If++tkUlhAVsCaTdaBvmJdQJg7i+HtnampISoG6DrdTWbIX2OUHSD+iGP7pm6zuvhK/WOJPmKDwH1/oBeu8JE/61ehWvQXoXHMRuqXklv9da/KWK667xay/kFmI5BWv5vynQ+AA==",
+      "inky/2": "/sQMD7/BG7BPEG6BbCgrt00604XbrLqimuwVCISxB/qqqqr+AAUcNAB/H6H8GLZFxhX9TvpvVrgfsMiAMpvx62ZUdccu1t/PmvvQEThzupVTeq+AHO3WrDI29t1AwoQcuwaTeGkBASN1WmlvSf2If++tkUlhAXoCaTdaJvmJdQIk7i+HtnampISoCyDrdTWXYfUOUHSDPqGP7pm6rsvhK/e+BPmKDwH1/oB8u8JE/6TOhWvQXk0HMRuqHklv9da+KWK667xay/kFmI5BWv5vynQ+AA==",
+      "inky/3": "/sAID7/BCpJPEG6Idagrt0X6E4XbrLqCmuwVCISxB/qqqqr+AAUcNAB/H6H8GPJFxhX9T/pvVrgeMMiAMpvx6+ZUdediFt/Pmr3wEThzqpVTeq+ADO3WrDA09t1AwhScuwabPOkBACs1Omluzf2Yf+/rkUlhATgCaTdaBvmJdQIg7i+HtkampISoEyDrdTWfofWOUHSj/qGP7pme7uvhK8SeBPmKHgH1/oB8m8JE/6xWhWvQXgWHMRuqfElv9da+KWK667xay/kFmI5BWv5vynQ+AA==",
+      "inky/11": "/naXIj/Bai9H0G6YSaJrt1ELUJXbq9hS0uwRlJxRB/qqqqr+AQcg1wBel521bS49EMmMtNj9P5yMPeFDvKmqHkiPGClScRH2vm2fVasCXaoSvdODVNlEkAr1WOWbjqNf1q6TE6s55aF+PPsnAcPYuPN72W3zSUIp5w+7a2X4GLTYGSG/VcTvhhbhNDyqsinl6EkUmVYAMJ3sYy8F5V072Gi1x3fHqpK8+gBtXP5FP5jFVGtQXLEosSutcZ2/ndeF6+yC6DeT72sFU54wnf5571CsAA==",
+      "inky/12": "/jLTIj/BahxH0G6YwSJrt11D0JXbqfpy0uwRlJxRB/qqqqr+AQcg1wBel521bSo9EMmMptj9P5ycPeFDvK3qFsiPGgnaMRH2vgv/dasCT5oyvdOSVNlEkArVWOWbnzLf1q6fG2s55a8afPsmCcPYuPP52W3zSQAp5w+7a2X4GLTYGSG/VebvhhbhLTyqsintKMmUmVYgdF3sYy9F5V072Eq1x3fHqpK8+gBNXv5FP4BV1GtQULmosSutVd2/ndaV6+yC6DeT72sFU54wnf5571CsAA==",
+      "inky/13": "/jLTIj/BWQ1H0G6ASaJrt1nD0JXbq9hS0uwRlJxRB/qqqqr+AQcg1wBel521bSo9EMmMhdj9P5yEPeFDvKVqnkiPGCmasRH2vm+/VasCbLoyvdOCVNlEkCrXWOWbhipf1q6fG6s55KdcXPsmiMPIuPN72W3zSWAp5w+7S2X4GLTcGSG/VeXvhhbhJDyqsinh6EmUmVYg8J3sYy8jxV072EqFx3fHqoK8+gBPfv5FP4jNVGtQVDGosSurV72/ndeU6+yC6DeT72sFU54wnf5571CsAA==",
+      "inky/21": "/jaTIj/BWz5H0G6RWCJrt13LEJXbq/hS0uwRlJxRB/qqqqr+AQcg1wBel521bW49EMmMt9j9P5yUveFDvK1qHkiPGikaMRH2vk2fVasCT4oSvdOTRNlEkAr1WOWbjyvf1q6flys55ak+HPsnjdPYuPN72W3zSWMp5w+7S2X4GLScGSG/VcTvhhbhJLyqsinpqMGUmVYA9B3sYy8FhX072GqF53fHqpK8+gBPXP5FP5FVVGtQXHnosSutMZ2/ndeE6+yC6DeT72sFU54wnf5571CsAA==",
+      "inky/22": "/nLXIj/BWw1H0G6R0KJrt1GDkJXbqdpy0uwRlJxRB/qqqqr+AQcg1wBel521bWo9EMmMpdj9P5yEveFDvKkqFsiPGAmScRH2viv/dasCXboyvdOCRNlEkArVWOWbnrpf1q6Tn+s55adaXPsmhdPYuPP52W3zSSEp5w+7S2X4GLScGSG/VebvhhbhPbyqsinhaEEUmVYgsN3sYy9FhX072EiF53fHqpK8+gBvXv5FP4nF1GtQUHFosSutFd2/ndaU6+yC6DeT72sFU54wnf5571CsAA==",
+      "inky/23": "/nLXIj/BaBxH0G6JWCJrt1UDkJXbq/hS0uwRlJxRB/qqqqr+AQcg1wBel521bWo9EMmMhtj9P5ycveFDvKGqnkiPGinS8RH2vk+/VasCfpoyvdOSRNlEkCrXWOWbh6Lf1q6Tnys55K8cfPsmBNPIuPN72W3zSUEp5w+7a2X4GLSYGSG/VeXvhhbhNLyqsintqMEUmVYgNB3sYy8jpX072Ei153fHqoK8+gBtfv5FP4FdVGtQVPlosSurF72/ndeV6+yC6DeT72sFU54wnf5571CsAA==",
+      "inky/31": "/jKXIj/BShxH0G6YQaJrt1UL0JXbq/hy0uwRlJxRB/qqqqr+AQcg1wBel521bSo9EMmMttj9P5yVPeFDvK1qHsiPGglW8RH2vgu/VasCX4oSvdOTVNlEkAj3WOWbj7tf1q6X06s55KF+fPsmCdPIuPM92W3zSSEp5w+7a2X4GLSYGSG/VfTvhhbhPLyqsinhaMEUmVYgNB3sYy8hxV072Fml53fHu5K8+gBPfP5FP5nNVGtQXDFosSutU52/ndeE6+yC6DeT72sFU54wnf5571CsAA==",
+      "inky/32": "/nbTIj/BSi9H0G6YySJrt1lDUJXbqdpS0uwRlJxRB/qqqqr+AQcg1wBel521bS49EMmMpNj9P5yFPeFDvKkqFkiPGCnesRH2vm3fdasCTboyvdOCVNlEkAjXWOWbnirf1q6b22s55K8aPPsnAdPIuPO/2W3zSWMp5w+7a2X4GLSYGSG/VdbvhhbhJbyqsinpqEGUmVYAcN3sYy9hxV072Hul53fHu5K8+gBvfv5FP4Fd1GtQUDnosSutd92/ndaU6+yC6DeT72sFU54wnf5571CsAA==",
+      "inky/33": "/nbTIj/BeT5H0G6AQaJrt13DUJXbq/hy0uwRlJxRB/qqqqr+AQcg1wBel521bS49EMmMh9j9P5ydPeFDvKGqnsiPGgmeMRH2vgmfVasCbpoyvdOSVNlEkCjVWOWbhzJf1q6b26s55adcHPsngNPYuPM92W3zSQMp5w+7S2X4GLScGSG/VdXvhhbhLLyqsinlaMGUmVYA9B3sYy8H5V072HuV53fHu4K8+gBtXv5FP4nFVGtQVLHosSurdb2/ndeV6+yC6DeT72sFU54wnf5571CsAA==",
+      "inky/111": "/jbXYj/BWw130G6JUDprt13D1JXbqdwy0uwTp4xRB/qqqqr+AYNg1wBen9c1bS4p2AmMhdydP5yFPfBTvKFrl9APHEkW9ZH2vk+5VaoabpkSvUOTVdlEmMjXeOWb1qJH1qqXW+c55q04PvsmBvD5uPP82O3zSWHhow+4Si3wGLScFDi/VeTr4hbhLDyIsinp6EkcmVRAMJnsYy8Fo107yGm2x3fXuoO8+gBNXN5FP4lFzGtQXD3ksSuvFf+/ndSlyuyC6baD72sFm9ownf4fD1CsAA==",
+      "inky/112": "/jbXYj/BWj5X0G6RWbJrt10LlJXbq/4S0uwTp4xRB/qqqqr+AYNg1wBen9c1bS4p2AmMl9ydP5yEPfBTvKFrn9APHmlSdZH2vmu5VaoafrkSvUODVdlEmOj3eOWb3jvH1qqTU2c55q84PvsmAvH5uPP82O3zSSHhow+4Sy3wGLTcFDi/VcTr4hbhLTyIsinh6MmcmVRgtFnsYy8n4107yHm2x3fXqoO8+gBvft5FP5jVTGtQUDHksSuvV5+/ndSl2uyC6baD72sFm9ownf4fD1CsAA==",
+      "inky/113": "/naXYj/BaCxX0G6IwLprt1lDFJXbq94y0uwTp4xRB/qqqqr+AYNg1wBen9c1bSop2AmMtNydP5ydPfBTvK0rn9APHGkStZH2vinZVaoabbkSvUOCVdlEmOrVeOWb1qtH1qqb2yc55616fvsnBuHpuPN62O3zSULhow+4ay3wGLScFDi/VcTr4hbhJTyIsinlKMkcmVZAMBnsYy9D4107yFm2x3fXuoO8+gBvXN5FP4BUTGtQWP2ksSuvMf+/ndSk2uyC6baD72sFm9ownf4fD1CsAA==",
+      "inky/121": "/nKTYj/BWz530G6J2Lprt1GLVJXbq/4S0uwTp4xRB/qqqqr+AYNg1wBen9c1bSop2AmMl9ydP5yVPfBTvKUrn1APHmmetZH2vinZdaoafKkyvUOCVdlEmMj3eOWbxzPH1qqbUyc55qNcfvsnDvD5uPN+2O3zSSPhow+4Si3wGLScFDi/Vcbr4hbhNTyIsinhKMmcmVRgdFnsYy9Fo107yEu2x3fXuoO8+gBtXt5FP5HVTGtQUDVksSuvMb+/ndW1yuyC6baD72sFm9ownf4fD1CsAA==",
+      "inky/122": "/kRID7/BVDW0UG6jmBbrt00y04XbpU578uwTRAJpB/qqqqr+ALuDWQB2VvOnAzZYHxX9Yc7UGw7Mnn5rXyPw+ubUcmE5u6kU/ylLPI5rq5VDetPbcUsN+mbvm2uAohycuxI81Z/ab6XON9+2ze2If+0//H+6bOnZQIGAJpsrdQI+mgBc28L5qzJzcyD5dTWQLNtVvcJoExfUgpm8juvgQmNVSU9H46cu+wB+u8JE/5IM6OsQX7dcUaukHmlv9dVWVNRi6pIRpk8FXMZBWv5WK8LlAA==",
+      "inky/123": "/gQID7/BZie0UG66AR7rt0l6U4XbpW5b8uwTRAJpB/qqqqr+ALuDWQB2VvOnAzJYHxX9Qs7UGw7Vnn5rXy+w+ubUcGF5e6kU/2srPI5ruJVDetPacUsN+mTNm2uAqowcuxI0Xd/abqeMd9+3yf2Yf+25/H+6bIrZQIGABpsrdQJ+mgBc28L5qzJzeyD5dTWU7NvVvcBIl1fUgpnYjuvgQkNVSU9H86cu+wB+mcJE/4qN6OsQV3scUaukeAlv9dVXVNRi6pIRpk8FXMZBWv5WK8LlAA==",
+      "inky/131": "/nKTYj/BaC930G6RUDprt1ULVJXbqdwy0uwTp4xRB/qqqqr+AYNg1wBen9c1bSop2AmMtNydP5yNPfBTvK2rF9APHEneNZH2vk2ZVaoaX4kyvUOSVdlEmOj1eOWb3itH1qqbU+c556saXvsnj/DpuPP82O3zSUPhow+4ai3wGLSYFDi/VcXr4hbhPDyIsint6EmcmVRg8JnsYy8jg107yEuGx3fXupO8+gBvft5FP5lNzGtQVL1ksSupM9+/ndS0yuyC6baD72sFm9ownf4fD1CsAA==",
+      "inky/132": "/nKTYj/BaRxX0G6JWbJrt1XDFJXbq/4S0uwTp4xRB/qqqqr+AYNg1wBen9c1bSop2AmMptydP5yMPfBTvK2rH9APHmmatZH2vmmZVaoaT6kyvUOCVdlEmMjVeOWb1rLH1qqfW2c556kaXvsni/HpuPP82O3zSQPhow+4ay3wGLTYFDi/VeXr4hbhPTyIsinl6MkcmVRAdFnsYy8Bw107yFuGx3fXqpO8+gBNXN5FP4jdTGtQWLFksSupcb+/ndS02uyC6baD72sFm9ownf4fD1CsAA==",
+      "inky/133": "/oQID7/BOIBvEG6Z5Cgrt036U4XbqvqgmuwUKbSxB/qqqqr+AA1YNAB/O0V8GLJYHxX9TPgPdrgWs8iwMpcwcmbUd+filh/PmrmwcThrm7VDemcRHP3WlvIU9t1As5ScuwSvMKkBAjkROmlvSP2If+/okclhAVgCLTdbJpsrdQIg97aHtneixoSoEiD5dTWTYe0O0HaDfiEP7pm+ruvhK/W+JPmengH1/oB8ucJE/7TOBWvQXkXHMRuqemlv9daNOWK66yTKy/kFXMZBWv4NRnQ+AA==",
+      "inky/211": "/sAID7/BCZJPEG6JZSgrt01yU4XbqNigmuwUKbSxB/qqqqr+AA1YNAB/O0V8GPJYHxX9T/gPdrgeM8iwMpNw+mbUdcdmVh/Pmv3wcThru6VjemcRDP3WlvA09t1AupwcuwSjPOkBAjcxOmlvTfyIf+9ukclhAXgCLTdbB5srdQJg97aHtnaixoSoG6D5dTWX4eUO0HSjeiEP7pnersvhK+W+BPmenhH1/oBem8JE/6RHhWvQUs3HMRusOElv9dacKWK66yTKy/kFXMZBWv4NRnQ+AA==",
+      "inky/212": "/qOGNz/BRpmMkG6pjy4Lt140K2XbrMJjEuwQyjqJB/qqqqr+ATW7ugBrWMtEr5DWJ/ZzU8Ds+IDnkEaI0RD+yoVaSc/BWCcveVfIkrfhk2btQl/igsU1dF4sFVNOiuYSg/wEulHigbsJ2edRYR4GRw+NH/GCjrI6zrljPnilTeHCeY5kOFiaJQqQ4gN3TdYcb11tXkqrHW83Dnpy1ihuoc1disGmbZ/N/QBygSHG/600i2swTU//0ZuqQsrvzdJ/t1pa6qryKHcFZCXPYv5uyEzdgA==",
+      "inky/213": "/oBID7/BOrNvEG6I9agrt0nyk4XbqtqgmuwUKbSxB/qqqqr+AA1YNAB/O0V8GPZYHxX9fvgPdrgGM8iwMp8w8mbUdediFh/PmpuQcThruIVjemcADP3WltI29t1AupUcuwSvvCkBAzdzemluTe2Yf+/okclhAVsCLTdbJpsrdQJg97aHtlaixoSoEqD5dTWbIWUO0HajeqEP7pmY7svhK9W+BPmenhH1/oB8m8JE/61WBWvQVg2HMRusHElv9dadOWK66yTKy/kFXMZBWv4NRnQ+AA==",
+      "inky/221": "/jKXYj/Bai930G6AyTprt11LFJXbq94S0uwTp4xRB/qqqqr+AYNg1wBen9c1bWop2AmMlNydP5yNvfBTvKHrn1APHGnW9ZH2vgnZdaoabokyvUOSRdlEmMj3eOWbxrtH1qqX16c55qscXvsnguD5uPN+2O3zSQLhow+4ai3wGLTYFDi/Vcbr4hbhJbyIsintaEEcmVRgsNnsYy9Fw307yEmG53fXuoO8+gBPXt5FP5hFTGtQUP2ksSuvcb+/ndW0yuyC6baD72sFm9ownf4fD1CsAA==",
+      "inky/222": "/jKXYj/BaxxX0G6YwLJrt12DVJXbqfwy0uwTp4xRB/qqqqr+AYNg1wBen9c1bWop2AmMhtydP5yMvfBTvKHrl1APHkmSdZH2vi3ZdaoafqkyvUOCRdlEmOjXeOWbziLH1qqT3yc55qkcXvsnhuH5uPN+2O3zSULhow+4ay3wGLSYFDi/Vebr4hbhJLyIsinlaMGcmVRANBnsYy9ng307yFmG53fXqoO8+gBtfN5FP4nVzGtQXPGksSuvM9+/ndW02uyC6baD72sFm9ownf4fD1CsAA==",
+      "inky/223": "/nLXYj/BWQ5X0G6BWbprt1nL1JXbqdwS0uwTp4xRB/qqqqr+AYNg1wBen9c1bW4p2AmMpdydP5yVvfBTvK2rl1APHEnStZH2vm+5daoabakyvUODRdlEmOr1eOWbxrJH1qqbV2c556teHvsmgvHpuPP42O3zSSHhow+4Sy3wGLTYFDi/Vebr4hbhLLyIsinhqMEcmVZgsFnsYy8Dg307yHmG53fXuoO8+gBtXt5FP5FUzGtQVD3ksSuvVb+/ndW12uyC6baD72sFm9ownf4fD1CsAA==",
+      "inky/231": "/ufCNz/BdIiskG6phqYLt1Y062XbruBDEuwQyjqJB/qqqqr+ATW7ugBrWMtEr5TWJ/ZzcMDs+IDukEaI0Rw+QoVaS+9NGCcveXHokrfhslbNQl/zgsU1dF4uFVNOivaSg/wMutHigL8ruedQ7B8WRw+NH/GCjtA6zrljH3ilTeGGeY5kOFmaJQqQ8wN3TdYQb91tXkqrWa83Dnp2tihuof9tisGmfY/N/QBygSHG/6ysC2swScN/0ZusJorvzdJup1pa6qryKHcFZCXPYv5uyEzdgA==",
+      "inky/232": "/oRMD7/BO4NvEG6JbKArt0Vyk4XbqvqAmuwUKbSxB/qqqqr+AA1YNAB/O0V8GPZYHxX9bPgPdrgXM8iwMp+wcmbUd+fqFh/PmtvQcThrmpVDemcADP3WlvA29t1AuoycuwSrPGkBAzMTWmluwP2Yf+9ukclhARoCLTdbJpsrdQIk97aHtneixoSoCqD5dTWb4WUO0HSjPuEP7pnazsvhK9eOBPmejgH1/oBem8JE/6XfBWvQVkFHMRuqXAlv9daNOWK66yTKy/kFXMZBWv4NRnQ+AA==",
+      "inky/233": "/nLXYj/Bah9X0G6Z0Tprt11L1JXbq/4y0uwTp4xRB/qqqqr+AYNg1wBen9c1bW4p2AmMhtydP5yNvfBTvKUrH9APHmmSNZH2vgv5VaoaTokyvUOTRdlEmMr3eOWb36rH1qqbV6c55qMYPvsmA/H5uPN62O3zSUHhow+4ay3wGLTcFDi/VeXr4hbhJbyIsintaEEcmVZgNJnsYy9lo307yHm253fXupO8+gBvft5FP5nMTGtQULXksSupV9+/ndS02uyC6baD72sFm9ownf4fD1CsAA==",
+      "inky/311": "/nLXYj/Bez530G6JWDprt1nDVJXbqfwS0uwTp4xRB/qqqqr+AYNg1wBen9c1bSop2AmMh9ydP5ycPfBTvKWrl1APHmkSdZH2vimZVaoabLkSvUODVdlEmMrVeOWb17pH1qqTm+c55604fvsnDuDpuPO62O3zSQLhow+4Si3wGLTcFDi/VdTr4hbhJLyIsintaMEcmVRgNBnsYy8hg107yFim53fXq4O8+gBvfN5FP4hNzGtQXL2ksSuvN/+/ndSkyuyC6baD72sFm9ownf4fD1CsAA==",
+      "inky/312": "/nLXYj/Beg1X0G6RUbJrt1kLFJXbq94y0uwTp4xRB/qqqqr+AYNg1wBen9c1bSop2AmMldydP5ydPfBTvKWrn1APHElW9ZH2vg2ZVaoafJkSvUOTVdlEmOr1eOWb3yPH1qqXk2c55684fvsnCuHpuPO62O3zSULhow+4Sy3wGLScFDi/VfTr4hbhJbyIsinlaEGcmVRAsNnsYy8Dw107yEim53fXu4O8+gBNXt5FP5ndTGtQULGksSuvdZ+/ndSk2uyC6baD72sFm9ownf4fD1CsAA==",
+      "inky/313": "/jKXYj/BSB9X0G6IyLprt11DlJXbq/4S0uwTp4xRB/qqqqr+AYNg1wBen9c1bS4p2AmMttydP5yEPfBTvKnrn1APHkkWNZH2vk/5Vaoab5kSvUOSVdlEmOjXeOWb17NH1qqfGyc55q16PvsmDvH5uPM82O3zSSHhow+4ay3wGLTcFDi/VfTr4hbhLbyIsinhqEEcmVZgNJnsYy9nw107yGim53fXq4O8+gBNfN5FP4FcTGtQWH3ksSuvE/+/ndSl2uyC6baD72sFm9ownf4fD1CsAA==",
+      "inky/321": "/jaTYj/Bew130G6J0Lprt1WL1JXbq94y0uwTp4xRB/qqqqr+AYNg1wBen9c1bS4p2AmMldydP5yMPfBTvKHrn9APHEmaNZH2vk/5daoafokyvUOSVdlEmMr1eOWbxivH1qqfkyc556NcPvsmBuDpuPM42O3zSUDhow+4Si3wGLTcFDi/Vfbr4hbhPbyIsinlqEGcmVRAcNnsYy9hg107yHqm53fXq4O8+gBPft5FP5DdTGtQULUksSuvE7+/ndW0yuyC6baD72sFm9ownf4fD1CsAA==",
+      "inky/322": "/jaTYj/Bej5X0G6R2TJrt1VDlJXbqfwS0uwTp4xRB/qqqqr+AYNg1wBen9c1bS4p2AmMh9ydP5yNPfBTvKHrl9APHmnetZH2vmv5daoabqkyvUOCVdlEmOrVeOWbzrJH1qqbm6c556FcPvsmAuHpuPM42O3zSQDhow+4Sy3wGLScFDi/Vdbr4hbhPLyIsintqMEcmVRg9BnsYy9Dw107yGqm53fXu4O8+gBtXN5FP4FNzGtQXLkksSuvUd+/ndW02uyC6baD72sFm9ownf4fD1CsAA==",
+      "inky/323": "/kAID7/BRhS0UG66CR7rt01604XbpU578uwTRAJpB/qqqqr+ALuDWQB2VvOnAzZYHxX9QM7UGw7Mnn5rXytw+mbUckF9+6kU/w0LPI5rurVDetPKcUsN+mbPm2uAq5QcuxIwnd/ab6eMN9+2we2If+3//H+6bOnZQIGABpsrdQI+mgBc2/L5qzJzc6D5dTWQbFPVvcBok9fUgpn8ruvgQnJFaU9H4qcu+wBcucJE/4uF6OsQV/tcUaukWglv9dVWVNRi6pIRpk8FXMZBWv5WK8LlAA==",
+      "inky/331": "/oBID7/BK5JPEG6YfKgrt016E4XbqNiAmuwUKbSxB/qqqqr+AA1YNAB/O0V8GLJYHxX9f/gPdrgXs8iwMp+weubUdefiVh/PmrnwcThrmrVDemcQHP3WltIU9t1AsoWcuwSncGkBAjlTOmlvQPyIf+8okclhARgCLTdbB5srdQJg97aHtmeixoSoE6D5dTWbIeUO0HSjeiEP7pnczuvhK/SuBPmejwH1/oB8mcJE/7zXhWvQWgXHMRuqfGlv9daNKWK66yTKy/kFXMZBWv4NRnQ+AA==",
+      "inky/332": "/jaTYj/BSS9X0G6JUbJrt1HDlJXbq94y0uwTp4xRB/qqqqr+AYNg1wBen9c1bS4p2AmMpNydP5yVPfBTvKlrH1APHEmeNZH2vg+5VaoaTYkyvUOSVdlEmMrXeOWb16rH1qqbm2c55qkaHvsmg+H5uPO62O3zSWDhow+4ay3wGLSYFDi/VdXr4hbhNbyIsinhaEEcmVRgcNnsYy8l4107yGqW53fXu5O8+gBvfN5FP4nVTGtQWDEksSupU7+/ndS12uyC6baD72sFm9ownf4fD1CsAA==",
+      "inky/333": "/sAID7/BGLNvEG6Z7Cgrt0n604XbqtqAmuwUKbSxB/qqqqr+AA1YNAB/O0V8GLZYHxX9TvgPdrgPs8iwMpPwcubUdcfmFh/Pmt+QcThrmZVDemcBHP3WlvAW9t1AsoycuwSr8KkBAzkRemluQO2Yf++ukclhATsCLTdbJpsrdQJg97aHtkeixoSoGqD5dTWX4WUO0HajeqEP7pmajuvhK8SuBPmejwH1/oBemcJE/7XGBWvQXsWHMRuqWGlv9daMOWK66yTKy/kFXMZBWv4NRnQ+AA==",
+      "juniper/1": "/oRIT7/BGrB+EG6IbSirt0l2G4Xbrp7CuuwXO5SxB/qqqqr+AIFcNAB/F+t8GPZRDtX9TP4PVrgPMNmQMp8wYn5Uc6fmEh/Pmv/2UzlrmIZBej+QHfzWpPAW1t1Am42EuwKb+GUBAiN3GEluwt+ob++qkMlhATjKLTdZB7GBdQIg4zaHtmaiwISoAqDJdTWbIXWG2Hbj9uVP7pn6qOnhO8SdNvmaHgD1/oBemeBE/7XXnOvQUoGLcRusOgtP9dWOGHK66j1Ky/kFUMpBWv4JKnQ+AA==",
+      "juniper/2": "/ueCdz/BVIqdkG6wHqaLt15wY2XbqqYBMuwT2BqJB/qqqqr+Abm/ugBrdGVEr5DfNjZzQsbs2ID/k1eo0Ry+Up3aTa8J3CcveXXOsLbhgXXPQgdjg8Q1Rl4sNVNOs3aag/o8clnigKEJu8dQbywmVw+PHvGCjvLyzrlhH1IPTeGGbQ5kOEqaIwqQ+4NHTdYUr81lVkrLGat3DnpQ8Apuse9uuMGi7Y7N/QBSoQPG/70tEuswTUNzkZuuYOjPzdFtlkpa67NyKHcFaCnPYv5qpEzdgA==",
+      "juniper/3": "/jKXIj/BeT9G0G6Aybrrt1lLHJXbr7hQ8uwQtaxRB/qqqqr+AQ9k1wBes3k1bS4gycmMttqdH5ydPuFzvKErB0iPGinecZH2vm2fd6saT6owvRsTVNhEqsjVWOWb5irP1qyrE6s55rF4XNsmiMLJqPN62e3zSSApow+6SgdaGLScALi/VdXr5BbhLTy4sinpaFmUkVQAtB2sYy9HpV872Eil1XfTK4K8+gBtfPxFP4DVVetQVLmo8Sutc/2fnde36/yC6K8D72sFl9Ywnf4bY1CsAA==",
+      "juniper/11": "/naTIj/BaC1G0G6ISDrrt1mLnJXbqdoQ8uwQlZxRB/qqqqr+AYeg1wBemd01bS45WImMtNr5f5ydvsJDvK1qhlCPHGmWtZH2riv5d6qaf4kwvQMTRdhEuijVWOWT3ivf1qyDWys55rt4ONsmiePoqPM/WfXzSQGt6w+5SgkUGLUYCbW/VdTphBbhNT6osinhKMCckVRA8FmsYy9n41870EqG1XfPqoO8+gBNXNxFP4nczetQVPkk8Surc5+fndaU+/yC6a6L72sFn14wnf4Zp1CsAA==",
+      "juniper/12": "/nKXIj/BWz1G0G6AyLrrt10L3JXbq9ow8uwQlZxRB/qqqqr+AYeg1wBemd01bWo5WImMlNr5f5yFvsJDvKHqBtCPHGkWtZH2rim5d6qaX6kwvQMCVdhEuijVWOWTzqvf1qyLH2s55rF6eNsmBfLoqPN7WfXzSWOt6w+5awkUGLVYCbW/VeXphBbhPb6osinlKMAckVRA9JmsYy9h41870Hu21XfPu4O8+gBvftxFP4BEXetQWPkg8SurU/+fndeU6/yC6a6L72sFn14wnf4Zp1CsAA==",
+      "juniper/13": "/jbXIj/BSS5G0G6Y2Drrt11DXJXbq/gQ8uwQlZxRB/qqqqr+AYeg1wBemd01bWo5WImMp9r5f5yUPsJDvKkqhlCPHGkWdZH2riu5d6qabJkwvQMCVdhEugr1WOWT1jPf1qyDE+s5579aGNsngPLoqPN7WfXzSSCt6w+5SwkUGLUYCbW/VcfphBbhPT6osinpKEgckVZAeFmsYy8nw1870Fmm1XfPqpO8+gBPXNxFP5DVXetQVDFk8Supd5+fndeV6/yC6a6L72sFn14wnf4Zp1CsAA==",
+      "juniper/21": "/nbXIj/BaC9G0G6I2Drrt10D3JXbq9ow8uwQlZxRB/qqqqr+AYeg1wBemd01bSo5WImMtNr5f5yVvsJDvK1qjlCPHEma9ZH2ri/5d6qaXpkwvQMDVdhEugjXWOWTzjNP1qyHXy8557c+eNsmDPPoqPP5WfXzSUGt6w+5agkUGLVcCbW/VfbphBbhNL6osintKECckVZA/JmsYy9Dg1870FmW1XfPuoO8+gBPXNxFP5nFzetQWLXk8SuvEZ+fndaU+/yC6a6L72sFn14wnf4Zp1CsAA==",
+      "juniper/22": "/kQIT7/BVQelUG6yEZ5rt0XyW4XbpUhZ0uwQdhJpB/qqqqr+AL9DWQB2UPmnA3JIn5X9cMiwWw7VHUx7XycxY2ZUcmH5e6kU7wkrPo7ruaVBepNbYUoN2Ibvu2uIswWUuxQslVfabrmucf+3R/6Zb+38fWe6bKmVCIGBJr/PdQP+h41c2+P7zTJzeyLZdTWQLNJVtcBoG9eUgpme7ungWlBFW09f4qcu+wBcucBE/4IUeWsQVzvYEaukXElP9dd3ZcRi6ooZpk8FWEJBWv5Qg8LlAA==",
+      "juniper/23": "/gBIT7/BRxSlUG6qAR5rt0W624XbpWp50uwQdhJpB/qqqqr+AL9DWQB2UPmnA3JIn5X9Q8iwWw7EnUx7Xy/x4+ZUcmH5u6kU7wsrPo7ripVBepNbYUoN2KTPu2uIq52UuxQkmdfab7eOEf+2wv6Zb+38fWe6bOqVCIGBBr/PdQO+h41c28H7zTJze6LZdTWcLFpVtcJolxeUgpnYzungWnJVW09f87cu+wB8m8BE/5KFeWsQW/OcEaumeClP9dd2ZcRi6ooZpk8FWEJBWv5Qg8LlAA==",
+      "juniper/31": "/kBMT7/BZhSlUG67gR5rt0m2m4XbpUpZ0uwQdhJpB/qqqqr+AL9DWQB2UPmnA3ZIn5X9Y8iwWw7UnUx7XyNx42ZUcEF1u6kU7w9LPo7rqKVBepNLYUoN2KbNu2uIo4yUuxQo3VPab7+sEf+2w/6Jb+08fWe6bKuVCIGBB7/PdQP+h41c29H7zTJzeqLZdTWYLFpVtcBo3xeUgpna7ungWnBlW09f8rcu+wB+ucBE/4oFaWsQX3fcEauiOmlP9dZ2ZcRi6ooZpk8FWEJBWv5Qg8LlAA==",
+      "juniper/32": "/kRIT7/BVQSlUG6zAZ5rt00224Xbp0p50uwQdhJpB/qqqqr+AL9DWQB2UPmnAzJIn5X9Q8iwWw7MnUx7Xy/xY+ZUcEH1u6kU7w0LPo7riIVBepNacUoN2KbNu2uIswyUuxQgmRPab7WuUf+2T++Jb+14fWe6bMmVCIGBJr/PdQO+h41c2+D7zTJzciLZdTWcLFrVtcBo29eUgpnc7ungWkFVW09f47cu+wBcm8BE/4Od+WsQU3fYEauiGglP9dd2dcRi6ooZpk8FWEJBWv5Qg8LlAA==",
+      "juniper/33": "/jbTIj/BSS9G0G6ZWDrrt1EPnJXbq/oQ8uwQlZxRB/qqqqr+AYeg1wBemd01bS45WImMlNr5f5yFvsJDvKHqjtCPHmkW9ZH2riuZd6qafKkwvQMTVdhEugrVWOWTxiJP1qyLG6s5578ceNsmDfP4qPM5WfXzSQCt6w+5awkUGLUcCbW/VebphBbhNb6osinpKECckVRAtJmsYy9Bo1870Fum1XfPu4O8+gBNftxFP4FF3etQXDGk8SurU9+fndeU+/yC6a6L72sFn14wnf4Zp1CsAA==",
+      "juniper/111": "/naTIj/BWz5G0G6Q0Lrrt1FHnJXbrbxQ8uwTh7xRB/qqqqr+AQuk1wBetXM1bSowSUmMtNz5X5yUvdNjvKUqFkiPGAlWMZH2rg2fd6uaTZowvVuTRNhEiCj3WOWT7itf1qq3X6s55qtaWNsmBtHYqPM/WPXzSUJl6w+7SiO+GLUYHTW/VdbpghbhJL6YsinhqNickVYgOF2sYy8hpV87wEmF1XfLK5K8+gBtftxFP5BNTetQXPXk8SupNZufndSH2vyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/112": "/jaXIj/BShxG0G6RyLrrt1HHHJXbr7xQ8uwTh7xRB/qqqqr+AQuk1wBetXM1bWowSUmMhNz5X5ycPdNjvKWqHsiPGimesZH2ri2fd6uafKowvVuSRNhEiCjXWOWT7zPf1qq/E+s55qU4WNsmjsHIqPM5WPXzSUFl6w+7aiO+GLVcHTW/VdXpghbhNb6Ysint6NCckVQg/J2sYy9Hp187wHmn1XfLK5K8+gBNXtxFP5HdTetQWPEk8SutEbufndSXyvyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/113": "/nLTIj/BayxG0G6YyDrrt1WPXJXbr55w8uwTh7xRB/qqqqr+AQuk1wBetXM1bS4wSUmMp9z5X5ydvdNjvKEqlkiPGimesZH2rk2fd6uabYowvVuCRNhEiArVWOWT9rtf1qq7F+s55q1aeNsmD8HIqPP9WPXzSSNl6w+7aiO+GLUYHTW/VdfpghbhJL6YsinhKNgckVQAdJ2sYy8D5V87wFmX1XfLK4K8+gBtXtxFP5DFTetQWPmk8SuvV/ufndWH2vyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/121": "/nKXIj/BaC5G0G6YUDrrt1XH3JXbr7xw8uwTh7xRB/qqqqr+AQuk1wBetXM1bW4wSUmMlNz5X5yMvdNjvKmqlsiPGAnWMZH2rg/fd6uabbowvVuCVNhEiCj3WOWT/qtf1qq/G+s55qFYGNsmisDYqPN7WPXzSSBl6w+7ayO+GLVYHTW/VefpghbhLD6YsinlqNgckVYgPJ2sYy8npV87wHi11XfLOpK8+gBPXNxFP5nV3etQUPXg8SupFfufndWHyvyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/122": "/jKTIj/BeQxG0G6ZSDrrt1VHXJXbrbxw8uwTh7xRB/qqqqr+AQuk1wBetXM1bS4wSUmMpNz5X5yEPdNjvKkqnkiPGikesZH2ri/fd6uaXIowvVuDVNhEiCjXWOWT/7Pf1qq3V6s55q86GNsmAtDIqPN9WPXzSSNl6w+7SyO+GLUcHTW/VeTpghbhPT6Ysinp6NAckVQg+F2sYy9Bp187wEiX1XfLOpK8+gBvfNxFP5hF3etQVPEg8SutMdufndWX2vyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/123": "/nbXIj/BWDxG0G6QSLrrt1EPHJXbrZ5Q8uwTh7xRB/qqqqr+AQuk1wBetXM1bWowSUmMh9z5X5yFvdNjvK2qFsiPGikesZH2rk/fd6uaTaowvVuTVNhEiArVWOWT5jtf1qqzU6s55qdYONsmg9DIqPO5WPXzSUFl6w+7SyO+GLVYHTW/VebpghbhLD6YsinlKNickVQAcF2sYy8F5V87wGin1XfLOoK8+gBPfNxFP5ld3etQVPmg8Suvd5ufndSHyvyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/131": "/jbXIj/Bej1G0G6AQLrrt1WPXJXbr55Q8uwTh7xRB/qqqqr+AQuk1wBetXM1bW4wSUmMp9z5X5ydPdNjvKFqFkiPGAnW8ZH2rg3fd6uaXoowvVuCVNhEiArXWOWT5jNf1qq3F2s55694eNsnD8DYqPN7WPXzSWNl6w+7SyO+GLUYHTW/VcXpghbhLL6YsinpqFAckVQgsF2sYy9hhV87wFql1XfLK4K8+gBvftxFP4lE3etQXD2k8SurMZufndWGyvyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/132": "/nbTIj/Bax9G0G6BWLrrt1UP3JXbrZ5Q8uwTh7xRB/qqqqr+AQuk1wBetXM1bS4wSUmMl9z5X5yVvdNjvKHqHsiPGikecZH2ri3fd6uab7owvVuDVNhEiAr3WOWT5yvf1qq/Wys556EaeNsnh9DIqPN9WPXzSWBl6w+7ayO+GLVcHTW/VcbpghbhPb6Ysinl6FgckVYgdJ2sYy8Hh187wGqH1XfLK4K8+gBPXtxFP4jU3etQWDlk8SuvFbufndWW2vyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/133": "/jKXIj/BSi9G0G6IWDrrt1FHnJXbrbxw8uwTh7xRB/qqqqr+AQuk1wBetXM1bWowSUmMtNz5X5yUPdNjvKVqlkiPGikecZH2rk3fd6uafpowvVuTVNhEiCj1WOWT/qNf1qq7Xys556l4WNsnBtDIqPO5WPXzSQJl6w+7ayO+GLUYHTW/VcTpghbhLL6YsinpKFCckVYA/J2sYy9DxV87wEq31XfLK5K8+gBvXtxFP4nM3etQWDHk8SutU/ufndSGyvyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/211": "/nbXIj/BWzxG0G6QQLrrt1XP3JXbr7xw8uwTh7xRB/qqqqr+AQuk1wBetXM1bS4wSUmMtNz5X5ycvdNjvKUqHkiPGClacZH2rgmfd6uabIowvVuDVNhEiAj1WOWT/jPP1qqzW68556ccGNsmg8HYqPP5WPXzSQJl6w+7aiO+GLVcHTW/VfTpghbhJT6YsintqFickVQgNJ2sYy8FxV87wFqV1XfLO5K8+gBvftxFP4BUTetQULkk8SutV5ufndSH2vyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/212": "/jbTIj/BSh5G0G6RWLrrt1VPXJXbrbxw8uwTh7xRB/qqqqr+AQuk1wBetXM1bW4wSUmMhNz5X5yUPdNjvKWqFsiPGgmS8ZH2rimfd6uaXbowvVuCVNhEiAjVWOWT/ytP1qq7F+8556l+GNsmC9HIqPP/WPXzSQFl6w+7SiO+GLUYHTW/VffpghbhND6Ysinh6FCckVYg8F2sYy9jx187wGq31XfLO5K8+gBPXtxFP4HETetQVL3k8Supc7ufndSXyvyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/213": "/nKXIj/Bay5G0G6YWDrrt1EHHJXbrZ5Q8uwTh7xRB/qqqqr+AQuk1wBetXM1bSowSUmMp9z5X5yVvdNjvKEqnkiPGgmS8ZH2rkmfd6uaTJowvVuSVNhEiCrXWOWT5qPP1qq/E+8556EcONsmitHIqPM7WPXzSWNl6w+7SiO+GLVcHTW/VfXpghbhJT6YsintKFgckVYAeF2sYy8nhV87wEqH1XfLO4K8+gBvXtxFP4DcTetQVLVk8SurNfufndWH2vyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/221": "/nLTIj/BaCxG0G6YwDrrt1FPnJXbrbxQ8uwTh7xRB/qqqqr+AQuk1wBetXM1bWowSUmMlNz5X5yEvdNjvKmqnsiPGCnacZH2rgvfd6uaTKowvVuSRNhEiAj1WOWT7rPP1qq7H+85560eWNsmD9DYqPO9WPXzSWBl6w+7SyO+GLUcHTW/VcXpghbhLb6YsinpqFgckVQgMF2sYy8DxV87wGul1XfLKpK8+gBNXNxFP4nM3etQXLkg8Sutd/ufndWHyvyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/222": "/jLXIj/BeQ5G0G6Z2Drrt1HPHJXbr7xQ8uwTh7xRB/qqqqr+AQuk1wBetXM1bSowSUmMpNz5X5yMPdNjvKkqlkiPGgkS8ZH2rivfd6uafZowvVuTRNhEiAjVWOWT76tP1qqzU68556N8WNsmh8DIqPO7WPXzSWNl6w+7ayO+GLVYHTW/VcbpghbhPL6Ysinl6FAckVYg9J2sYy9lx187wFuH1XfLKpK8+gBtfNxFP4hc3etQWL3g8SupU9ufndWX2vyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/223": "/naTIj/BWD5G0G6Q2Lrrt1WHXJXbr55w8uwTh7xRB/qqqqr+AQuk1wBetXM1bW4wSUmMh9z5X5yNvdNjvK2qHsiPGgkS8ZH2rkvfd6uabLowvVuDRNhEiCrXWOWT9iPP1qq3V68556seeNsmBsDIqPN/WPXzSQFl6w+7ayO+GLUcHTW/VcTpghbhLb6YsinpKFickVYAfJ2sYy8hhV87wHu31XfLKoK8+gBNfNxFP4lE3etQWLVg8SurFZufndSHyvyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/231": "/jaTIj/Bej9G0G6A0Lrrt1EHHJXbrZ5w8uwTh7xRB/qqqqr+AQuk1wBetXM1bWowSUmMp9z5X5yVPdNjvKFqHkiPGCnasZH2rgnfd6uaf5owvVuSRNhEiCrVWOWT9ivP1qqzE2855qM+ONsnitDYqPO9WPXzSSNl6w+7ayO+GLVcHTW/VefpghbhLT6YsinlqNAckVYgvJ2sYy9F5V87wEm11XfLO4K8+gBtftxFP5ld3etQUHFk8SuvU5ufndWGyvyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/232": "/kBMT7/BZSWlUG6zgZ5rt032W4Xboww50uwTZDJpB/qqqqr+ADNHWQB2fFenAzZBjlX9c86wew7FHl1bXycxe35UdCHxv6kU7w1NPo/ribZBesvaYEoN6qTNu2uImoWUuxIY0Rfab6nOcf+2xdy5b+36fGe6bKpdCIGDJpVldQP6kw1c28D7yzJzeyLpdTWQ7EpVtcIIm9OUgpn4iungSkF0W09bcqYu+wB8mcBE/4qE+WsQV/ucEaugGg1P9dV1VMRi65OZpk8FVE5BWv5U78LlAA==",
+      "juniper/233": "/jLTIj/BSi1G0G6IyDrrt1XP3JXbr7xQ8uwTh7xRB/qqqqr+AQuk1wBetXM1bW4wSUmMtNz5X5ycPdNjvKVqnkiPGgkSMZH2rknfd6uaX4owvVuDRNhEiAj3WOWT7rvP1qq/Wy855qU+GNsng8DIqPN/WPXzSUJl6w+7SyO+GLVcHTW/VebpghbhLT6YsinlKNCckVQA8F2sYy9npV87wFmn1XfLO5K8+gBtXtxFP5nV3etQVH0k8SupMfufndSGyvyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/311": "/naXIj/BWz9G0G6RULrrt10LXJXbrb5Q8uwTh7xRB/qqqqr+AQuk1wBetXM1bW4wSUmMh9z5X5yFPdNjvK3qHsiPGglWsZH2rg2/d6uaXaowvVuCRNhEiCjXWOWT/jrP1qq/V+s55qscONsni9DIqPN9WPXzSWJl6w+7aiO+GLUcHTW/VffpghbhLD6YsinhqNAckVQg9J2sYy9HxV87wEuF1XfLOoK8+gBvXNxFP4HdzetQVPUk8SurEdufndSGyvyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/312": "/jaTIj/BSh1G0G6QSLrrt12L3JXbr75Q8uwTh7xRB/qqqqr+AQuk1wBetXM1bS4wSUmMt9z5X5yNvdNjvK1qFkiPGCmeMZH2ri2/d6uabJowvVuDRNhEiCj3WOWT/yJP1qq3G6s55qV+ONsnA8DYqPN7WPXzSWFl6w+7SiO+GLVYHTW/VfTpghbhPT6Ysint6NgckVYgMF2sYy8hx187wHun1XfLOoK8+gBPfNxFP4BNzetQUPHk8SuvNfufndSW2vyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/313": "/nLXIj/Bay1G0G6ZSDrrt1nDnJXbr5xw8uwTh7xRB/qqqqr+AQuk1wBetXM1bWowSUmMlNz5X5yMPdNjvKnqnsiPGCmeMZH2rk2/d6uafbowvVuTRNhEiAr1WOWT5qrP1qqzH6s55q0cGNsngsDYqPO/WPXzSQNl6w+7SiO+GLUcHTW/VfbpghbhLD6YsinhKNCckVYAuF2sYy9lhV87wFuX1XfLOpK8+gBvfNxFP4FVzetQUPlk8Sutc7ufndWGyvyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/321": "/nKTIj/BaC9G0G6Z0Drrt1mLHJXbr75w8uwTh7xRB/qqqqr+AQuk1wBetXM1bSowSUmMp9z5X5ydPdNjvKFqnkiPGgnWsZH2rg//d6uafYowvVuTVNhEiCjXWOWT7rrP1qq3E6s55qEeeNsnB8HIqPM5WPXzSQBl6w+7SyO+GLVcHTW/VcbpghbhJL6YsinlqNCckVQg8F2sYy9BxV87wHq11XfLK4K8+gBNftxFP4hFXetQWPUg8SurMbufndWG2vyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/322": "/jKXIj/BeQ1G0G6YyDrrt1kLnJXbrb5w8uwTh7xRB/qqqqr+AQuk1wBetXM1bWowSUmMl9z5X5yVvdNjvKHqlsiPGCkeMZH2ri//d6uaTLowvVuSVNhEiCj3WOWT76JP1qq/X+s55q98eNsnj9HYqPM/WPXzSQNl6w+7ayO+GLUYHTW/VcXpghbhNb6Ysinp6NickVYgNJ2sYy8nx187wEqX1XfLK4K8+gBtXtxFP4nVXetQXPHg8SuvFZufndWWyvyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/323": "/nbTIj/BWD1G0G6RyLrrt11D3JXbrZxQ8uwTh7xRB/qqqqr+AQuk1wBetXM1bS4wSUmMtNz5X5yUPdNjvKVqHkiPGCkeMZH2rk//d6uaXZowvVuCVNhEiAr1WOWT9irP1qq7W+s55qceWNsnDtHYqPP7WPXzSWFl6w+7ayO+GLVcHTW/VcfpghbhJL6YsinlKNAckVYAvJ2sYy9jhV87wGqn1XfLK5K8+gBNXtxFP4jNXetQXPlg8SutU9ufndSG2vyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/331": "/jbTIj/BejxG0G6BwLrrt1nDnJXbr5xQ8uwTh7xRB/qqqqr+AQuk1wBetXM1bSowSUmMlNz5X5yMvdNjvKmqHsiPGgnWcZH2rg3/d6uaTrowvVuTVNhEiAr3WOWT9iLP1qq/Hys5568+GNsmgsHIqPM5WPXzSUNl6w+7ayO+GLUcHTW/VeTpghbhJD6YsinpqFickVYgfJ2sYy8H5V87wFil1XfLOpK8+gBtXNxFP5jUXetQVD1k8SupFdufndWH2vyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/332": "/nbXIj/Bax5G0G6A2Lrrt1lDHJXbrZxQ8uwTh7xRB/qqqqr+AQuk1wBetXM1bWowSUmMpNz5X5yEPdNjvKkqFkiPGCke8ZH2ri3/d6uaf4owvVuSVNhEiArXWOWT9zpP1qq3U2s556FcGNsmCtHYqPM/WPXzSUBl6w+7SyO+GLVYHTW/VefpghbhNT6Ysinl6FCckVQguF2sYy9h5187wGiH1XfLOpK8+gBNfNxFP5lEXetQUDmk8SutMfufndWXyvyC6LcL72sFk1Iwnf4dy1CsAA==",
+      "juniper/333": "/jKTIj/BSi5G0G6J2Drrt10LXJXbrb5w8uwTh7xRB/qqqqr+AQuk1wBetXM1bS4wSUmMh9z5X5yFvdNjvK2qnsiPGCke8ZH2rk3/d6uabqowvVuCVNhEiCjVWOWT7rLP1qqzV2s556k+ONsmi9HYqPP7WPXzSSJl6w+7SyO+GLUcHTW/VeXpghbhJD6YsinpKFgckVQAMF2sYy8lpV87wEi31XfLOoK8+gBtfNxFP5hcXetQUDEk8Suvd7ufndSH2vyC6LcL72sFk1Iwnf4dy1CsAA=="
+  };
+  const size = 41, quiet = 4, scale = 8;
+  window.renderStoryQR = (canvas, url) => {
+    // Setting dimensions also clears any previous picture, even for invalid links.
+    canvas.width = canvas.height = (size + 2 * quiet) * scale;
+    if (typeof url !== 'string' || !url.startsWith(prefix)) return false;
+    const key = url.slice(prefix.length);
+    if (!Object.prototype.hasOwnProperty.call(grids, key)) return false;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+    const bytes = atob(grids[key]);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#000';
+    for (let i = 0; i < size * size; ++i) {
+      if (bytes.charCodeAt(i >> 3) & (128 >> (i & 7))) {
+        const x = i % size, y = Math.floor(i / size);
+        ctx.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale);
+      }
+    }
+    return true;
+  };
+})();
+
+// A postcard is just a public hero slug and up to three choices. Never
+// construct one from location.href, a session URL, timing or recorder data.
+const studioRoot='https://blinkpress-studio.pairedravioli32.chatgpt.site/';
+const heroKeys=['pip','inky','juniper'];
+const sharedStarts=[null,null,null];
+const toCode=(values)=>values.map(i=>i+1).join('');
+const routeLink=(k,values)=>studioRoot+'#story/'+heroKeys[k]+'/'+toCode(values);
+const routeLabel=(k,values)=>values.map((x,i)=>book(k).choices[i][x]).join(' → ');
+function receivePage(hash){
+ const parts=/^#story\/(pip|inky|juniper)\/([123]{1,3})$/.exec(hash);
+ if(!parts)return false;
+ story=heroKeys.indexOf(parts[1]);
+ const original=Array.from(parts[2],d=>Number(d)-1);
+ sharedStarts[story]=original;
+ series[story]=v=original.slice();
+ remix=false;
+ return true;
+}
+function updateLetter(){
+ const start=sharedStarts[story],same=start && toCode(v)===toCode(start);
+ const inherited=start&&toCode(v).startsWith(toCode(start));
+ const note=$('letter');
+ note.hidden=!start;
+ if(start){
+  $('given').textContent=inherited?routeLabel(story,start):t('Your own version','Bản của bạn');
+  $('yourTurn').textContent=same?(start.length<3?t('Your turn.','Đến lượt bạn.'):t('A story for you.','Truyện tặng bạn.')):
+    (v.length===3?t('Page complete.','Đã xong.'):t('Keep drawing.','Tiếp tục vẽ.'));
+  $('restorePage').hidden=!!same;
+ }
+ $('pass').hidden=!v.length;
+ $('tryPass').hidden=v.length>0||!!start;
+ $('recap').hidden=!v.length;
+ $('recap').textContent=t('Read panels','Đọc truyện');
+ $('passText').textContent=v.length===3?t('Share a postcard','Gửi bưu thiếp'):t('Pass the page','Chuyển truyện');
+ if(v.length===3 && inherited && start.length<3)$('question').textContent=t('You finished it together.','Hai bạn đã vẽ xong.');
+}
+$('restorePage').onclick=()=>{
+ const start=sharedStarts[story];
+ if(!start)return;
+ series[story]=v=start.slice();renderGame();
+ announce(t('Original page restored. ','Đã trở về bản đầu. ')+routeLabel(story,v));
+ $('recap').focus({preventScroll:true});
+};
+$('recap').onclick=()=>{
+ const b=book();
+ openDialog(b.name,'<div id="readList"></div>');
+ for(let i=0;i<=v.length;i++){
+  const row=document.createElement('div'),c=document.createElement('canvas'),txt=document.createElement('p');
+  c.width=540;c.height=317;c.setAttribute('aria-hidden','true');
+  picture(c,story,i,v);txt.textContent=b.caption(i,v);
+  row.append(c,txt);$('readList').append(row);
+ }
+};
+// The graphic and the URL are derived from one snapshot. The QR code is
+// drawn from a local table, even in the downloaded edition.
+function postcard(c,k,values,url){
+ const b=book(k),n=values.length,art=document.createElement('canvas');
+ const qr=document.createElement('canvas');
+ if(!window.renderStoryQR?.(qr,url))return false;
+ const g=c.getContext('2d',{alpha:false});c.width=1800;c.height=1200;
+ g.fillStyle='#f9f4df';g.fillRect(0,0,c.width,c.height);
+ const ink='#102e36',teal='#155652',red='#b7391d';
+ function label(text,x,y,width,font,color=ink,align='left'){
+  g.fillStyle=color;g.font=font;g.textAlign=align;g.fillText(text,x,y,width);
+ }
+ function rule(x,y,end){g.fillStyle=ink;g.fillRect(x,y,end-x,3)}
+ rule(57,55,1743);rule(57,1140,1743);
+ label('Blinkpress',57,151,620,'700 77px Title,Georgia,serif');
+ label(t('STORY POST','BƯU THIẾP')+'   /   '+worlds[k].hero.toUpperCase()+'  '+toCode(values),1740,139,850,'36px Code,monospace',red,'right');
+ g.fillStyle='#d14725';g.fillRect(57,189,141,9);rule(198,192,1743);
+ const panelWidth=550, panelHeight=323;
+ for(let i=0;i<4;i++){
+  const x=57+i%2*576,y=238+Math.floor(i/2)*440;
+  if(i<=n){
+   art.width=1100;art.height=646;picture(art,k,i,values);
+   g.drawImage(art,x,y,panelWidth,panelHeight);
+   label(b.caption(i,values),x,y+367,panelWidth,'italic 29px Title,Georgia,serif');
+  }else{
+   g.fillStyle='#ede7d3';g.fillRect(x,y,panelWidth,panelHeight);g.save();
+   g.strokeStyle=teal;g.lineWidth=3;g.setLineDash([13,11]);g.strokeRect(x+10,y+10,panelWidth-20,panelHeight-20);g.restore();
+   label(i===n+1?t('Your turn','Đến lượt bạn'):num(i+1),x+275,y+180,466,'italic 51px Title,Georgia,serif',teal,'center');
+   label(b.prompts[i-1],x,y+367,panelWidth,'italic 29px Title,Georgia,serif',teal);
+  }
+ }
+ g.fillStyle='#c3bba4';g.fillRect(1227,239,3,822);
+ label(b.name,1500,331,477,'700 45px Title,Georgia,serif',ink,'center');
+ label(n===3?t('Read my comic','Đọc truyện của tôi'):t('Finish my comic','Vẽ tiếp truyện nhé'),1500,410,470,'italic 44px Title,Georgia,serif',red,'center');
+ g.imageSmoothingEnabled=false;g.drawImage(qr,1304,487,392,392);
+ label(t('Scan to open','Quét để mở'),1500,968,460,'700 39px Desk,sans-serif',ink,'center');
+ label('BLINKPRESS   /   '+(n===3?'03':'0'+n)+'   /   03',1500,1038,450,'28px Code,monospace',teal,'center');
+ return true;
+}
+function openPass(){
+ const k=story,values=v.slice();
+ if(!values.length)return;
+ const full=values.length===3;
+ openDialog(t('Pass the page','Chuyển truyện'),(full?
+  '<div id="shareKinds"><button id="invite">'+t('Pass the ending','Mời vẽ khung cuối')+'</button><button id="complete">'+t('Full comic','Cả truyện')+'</button></div>':'')+
+  '<p id="shareIdea"></p><canvas id="card" role="img"></canvas><canvas id="bigQR" hidden role="img"></canvas><div id="qrTools"><p id="shareNames"></p><button class="lite" id="zoomQR" aria-controls="bigQR"></button></div>'+
+  '<label for="letterLink">'+t('Story link','Liên kết truyện')+'</label><input id="letterLink" type="text" dir="ltr" readonly spellcheck="false">'+
+  '<div id="postActions"><button id="copyPage" class="call">'+icon('link')+t('Copy link','Chép liên kết')+'</button><button id="downloadCard" class="outlined">'+icon('save')+t('Save postcard','Lưu bưu thiếp')+'</button></div>'+
+  '<div id="copied" role="status"></div><small>'+t('Only the character and choices travel in this link. Anyone with it can open the story. The QR opens the same page.','Liên kết và mã QR chỉ chứa nhân vật và lựa chọn. Ai có liên kết đều có thể mở truyện.')+'</small>');
+ modal.classList.add('sharing');
+ const card=$('card'),field=$('letterLink'),status=$('copied'),button=$('downloadCard');
+ const zoom=$('zoomQR'),big=$('bigQR');
+ function magnify(on){
+  big.hidden=!on;card.hidden=on||button.disabled;
+  zoom.textContent=on?t('View postcard','Xem bưu thiếp'):t('Enlarge QR','Phóng to QR');
+ }
+ zoom.onclick=()=>magnify(big.hidden);
+ let slug='';
+ function mode(count){
+  const sent=values.slice(0,count),url=routeLink(k,sent);
+  if(full){
+   $('invite').setAttribute('aria-pressed',count===2);
+   $('complete').setAttribute('aria-pressed',count===3);
+  }
+  slug=heroKeys[k]+'-'+toCode(sent);
+  field.value=url;status.textContent='';
+  $('shareIdea').textContent=count===3?t('Send the page exactly as you drew it.','Gửi cả trang như bạn vừa vẽ.'):t('Leave '+(count===1?'two panels':'the last panel')+' for a friend to draw.','Để bạn bè vẽ '+(count===1?'hai khung cuối.':'khung cuối.'));
+  $('shareNames').textContent=routeLabel(k,sent);
+  read(card,book(k).name+'. '+routeLabel(k,sent)+'. '+$('shareIdea').textContent);
+  button.disabled=!postcard(card,k,sent,url);
+  zoom.hidden=button.disabled||!window.renderStoryQR(big,url);
+  read(big,t('QR code for ','Mã QR cho ')+routeLabel(k,sent));
+  magnify(!zoom.hidden&&!big.hidden);
+ }
+ if(full){
+  $('invite').onclick=()=>mode(2);
+  $('complete').onclick=()=>mode(3);
+ }
+ mode(full&&sharedStarts[k]?.length<3?3:Math.min(2,values.length));
+ field.onclick=()=>field.select();
+ $('copyPage').onclick=async()=>{
+  const url=field.value;
+  try{
+   await navigator.clipboard.writeText(url);
+   if(field.isConnected&&field.value===url)status.textContent=t('Copied. Paste the link into a message.','Đã chép. Bạn có thể dán liên kết vào tin nhắn.');
+  }catch{
+   if(!field.isConnected||field.value!==url)return;
+   field.focus();field.select();
+   status.textContent=t('Select Copy on your device, or press Ctrl/Cmd+C.','Chọn Sao chép trên thiết bị hoặc nhấn Ctrl/Cmd+C.');
+  }
+ };
+ button.onclick=()=>{
+  const name='Blinkpress-Postcard-'+slug+'.png';
+  card.toBlob(blob=>{
+   if(!blob){status.textContent=t('Try copying the link instead.','Thử chép liên kết.');return}
+   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+   status.textContent=t('Postcard ready. Check Downloads.','Bưu thiếp đã sẵn sàng. Xem thư mục tải xuống.');
+  },'image/png');
+ };
+}
+$('pass').onclick=openPass;
+
 function portraits(){
  const c=document.createElement('canvas');c.width=720;c.height=423;
  $('worlds').replaceChildren();
@@ -2324,7 +2664,8 @@ function renderGame(){
    b.choices[n].forEach((label,i)=>{
     const btn=document.createElement('button');btn.className='pick';
     btn.innerHTML='<i>'+icon(9*story+3*n+i,29)+'</i><b>'+label+'</b><kbd>'+(i+1)+'</kbd><em></em><s></s>';
-    btn.onclick=()=>pick(i); btn.setAttribute('aria-keyshortcuts',String(i+1)); read(btn,label);
+    btn.onfocus=()=>{if(btn.matches(':focus-visible')&&idx!==i)goTo(i)};
+   btn.onclick=()=>pick(i); btn.setAttribute('aria-keyshortcuts',String(i+1)); read(btn,label);
     area.append(btn);
    });
    highlight();
@@ -2338,6 +2679,7 @@ function renderGame(){
   }
   thumbs.append(slot);
  }
+ updateLetter();
  $('artframe').classList.remove('reveal');void paper.offsetWidth;$('artframe').classList.add('reveal');
 }
 function tap(){
@@ -2357,10 +2699,13 @@ function loop(stamp){
  if(first!==null&&stamp-first>maxGap)expire();
  const held=first!==null;
  const frac=(stamp-(held?first:scanStart))/(held?maxGap:scan);
- if(!held&&!paused&&frac>=1)goTo(idx+1);
+ // Keyboard focus owns the highlight. Do not advance under a user's Enter press.
+ const reading=document.activeElement?.matches('.pick:focus-visible');
+ if(!held&&reading)scanStart=stamp;
+ if(!held&&!paused&&!reading&&frac>=1)goTo(idx+1);
  if(lastNote&&stamp>=lastNote){lastNote=0;padLabel()}
  if(!still){
-   const transform='scaleX('+Math.max(0,Math.min(1,1-frac))+')';
+   const transform='scaleX('+(reading&&!held?1:Math.max(0,Math.min(1,1-frac)))+')';
    if(held)$('timer').style.transform=transform;
    const item=$('options').children[idx];if(item)item.querySelector('s').style.transform=transform;
  }
@@ -2374,14 +2719,14 @@ function openDialog(title,markup){
  if(lab)pauseLab();
  $('dialogTitle').textContent=title;$('content').innerHTML=markup;modal.showModal();modal.scrollTop=0;
 }
-modal.onclose=()=>{clearTimeout(timeoutId);$('content').replaceChildren();scanStart=now()};
+modal.onclose=()=>{modal.classList.remove('sharing');clearTimeout(timeoutId);$('content').replaceChildren();scanStart=now()};
 $('close').onclick=()=>modal.close();
 $('help').onclick=()=>openDialog(t('How to play','Cách chơi'),t(
- '<p>Pick Pip, Inky or Juniper. Each hero keeps a separate story while this tab is open.</p><ol><li>Choose a picture by clicking an option or pressing 1, 2 or 3.</li><li>To practice the blink rhythm, tap the red pad or press Space once to hold the highlighted option. Repeat within the chosen interval to select it. A single tap expires. Wait 0.8 seconds before starting a new pair.</li><li>Use the arrow keys to move and Enter to select. Undo or Backspace takes you back one panel.</li><li>After three choices, save your four-panel comic as a PNG.</li></ol><p>Try <b>Tune timing</b> for a personal pace. In <b>Replay lab</b>, explore what the same ten recorded blinks do at different settings.</p>',
- '<p>Chọn Pip, Inky hoặc Juniper. Mỗi nhân vật giữ một câu chuyện riêng trong thẻ đang mở.</p><ol><li>Nhấn vào một lựa chọn hoặc dùng phím 1, 2, 3.</li><li>Chạm nút đỏ hoặc nhấn phím cách để giữ mục đang sáng. Lặp lại trong khoảng đã đặt để chọn. Chạm một lần rồi chờ để hủy. Chờ 0,8 giây trước cặp tiếp theo.</li><li>Dùng phím mũi tên để di chuyển và Enter để chọn. Hoàn tác hoặc Backspace để về khung trước.</li><li>Sau ba lượt chọn, lưu truyện bốn khung dạng PNG.</li></ol><p>Dùng <b>Chỉnh nhịp</b> để tìm tốc độ phù hợp. Mục <b>Phát lại</b> cho phép bạn thử các ngưỡng khác nhau trên cùng 10 lần chớp mắt đã ghi.</p>'));
+ '<p>Pick Pip, Inky or Juniper. Each hero keeps a separate story while this tab is open.</p><ol><li>Choose a picture by clicking an option or pressing 1, 2 or 3.</li><li>To practice the blink rhythm, tap the red pad or press Space once to hold the highlighted option. Repeat within the chosen interval to select it. A single tap expires. Wait 0.8 seconds before starting a new pair.</li><li>Use the arrow keys to move and Enter to select. Undo or Backspace takes you back one panel.</li><li>After three choices, save your four-panel comic as a PNG.</li></ol><p>Use <b>Pass the page</b> after any choice. Copy the story link or save a QR postcard. A friend can open it to finish the comic on another device. Anyone with the link can see those choices.</p><p>Try <b>Tune timing</b> for a personal pace. In <b>Replay lab</b>, explore what the same ten recorded blinks do at different settings.</p>',
+ '<p>Chọn Pip, Inky hoặc Juniper. Mỗi nhân vật giữ một câu chuyện riêng trong thẻ đang mở.</p><ol><li>Nhấn vào một lựa chọn hoặc dùng phím 1, 2, 3.</li><li>Chạm nút đỏ hoặc nhấn phím cách để giữ mục đang sáng. Lặp lại trong khoảng đã đặt để chọn. Chạm một lần rồi chờ để hủy. Chờ 0,8 giây trước cặp tiếp theo.</li><li>Dùng phím mũi tên để di chuyển và Enter để chọn. Hoàn tác hoặc Backspace để về khung trước.</li><li>Sau ba lượt chọn, lưu truyện bốn khung dạng PNG.</li></ol><p>Sau mỗi lượt, bấm <b>Chuyển truyện</b> rồi chép liên kết hoặc lưu bưu thiếp QR. Ai có liên kết cũng có thể mở và vẽ tiếp.</p><p>Dùng <b>Chỉnh nhịp</b> để tìm tốc độ phù hợp. Mục <b>Phát lại</b> cho phép bạn thử các ngưỡng khác nhau trên cùng 10 lần chớp mắt đã ghi.</p>'));
 document.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return;
- if(e.repeat&&[' ','Enter'].includes(e.key)){e.preventDefault();return}
+ if(e.repeat&&[' ','Enter','1','2','3'].includes(e.key)){e.preventDefault();return}
  if(modal.open){
    if($('meter')&&e.key===' '&&!e.target.closest('input,button:not(#meter),select,a')){e.preventDefault();$('meter').click()}
    return;
@@ -2393,11 +2738,18 @@ document.addEventListener('keydown',e=>{
    e.preventDefault();if(document.activeElement?.blur)document.activeElement.blur();
    goTo(idx+(['ArrowRight','ArrowDown'].includes(e.key)?1:-1));return
  }
+ if(/^[1-3]$/.test(e.key)&&e.target.closest('.pick')){e.preventDefault();pick(+e.key-1);return}
  if(e.target.closest('button:not(#pad)'))return;
  if(e.key===' '){e.preventDefault();tap()}
  if(e.key==='Enter'&&e.target!==pad){e.preventDefault();pick(idx)}
  if(/^[1-3]$/.test(e.key)){e.preventDefault();pick(+e.key-1)}
 });
+// Visiting the same old invitation from a cleared board must work too.
+$('tryPass').onclick=(e)=>{
+ if(location.hash==='#story/pip/22'&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){
+  e.preventDefault();route();
+ }
+};
 document.addEventListener('visibilitychange',()=>{
  if(lab)pauseLab();
  if(v.length<3)goTo(idx);
@@ -2457,7 +2809,7 @@ $('tune').onclick=()=>{
  reset();$('meter').focus({preventScroll:true});
 };
 const refs=()=>'<p>Maurice Koch, Kuno Kurzhals, Quynh Quang Ngo &amp; Daniel Weiskopf (2024). <a target="_blank" rel="noopener noreferrer" href="https://doi.org/10.18419/DARUS-4023">Dataset for NMF-based Analysis of Mobile Eye-Tracking Data</a>. DaRUS V1 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</p><p>'+t('Recording R02, blinks.csv. We kept only relative start and end times for a continuous excerpt 62.3–76.8 seconds after the first blink. Times are converted from nanoseconds to milliseconds.','Bản ghi R02, blinks.csv. Chỉ dùng thời gian bắt đầu và kết thúc tương đối từ giây 62,3 đến 76,8 sau lần chớp mắt đầu tiên. Đơn vị đã đổi từ nano giây sang mili giây.')+'</p>';
-$('about').onclick=()=>openDialog(t('About Blinkpress','Về Blinkpress'),'<p>'+t('A comic studio for keyboard, switches and touch. This website does not access the camera or microphone, or send your taps, stories or timing to a server. Timing and stories reset on reload. Saved PNGs contain artwork and captions only.','Xưởng truyện dùng bàn phím, công tắc hoặc cảm ứng. Trang này không truy cập camera, micro hay gửi thao tác, câu chuyện và nhịp chạm tới máy chủ. Tải lại trang sẽ xóa tiến độ. Tệp PNG chỉ chứa tranh và lời kể.')+'</p><p>'+t('The desktop edition uses Presage SmartSpectra. The website replays Pupil Invisible events independently of the SDK. No live camera performance is claimed.','Bản máy tính tích hợp Presage SmartSpectra. Website phát lại sự kiện Pupil Invisible độc lập với SDK. Chưa kiểm chứng webcam trực tiếp.')+'</p><p>'+t('Design, stories, artwork and code made with OpenAI Codex.','Thiết kế, cốt truyện, tranh và mã nguồn được tạo cùng OpenAI Codex.')+' Fraunces, DM Sans, DM Mono · SIL OFL 1.1.</p>'+refs());
+$('about').onclick=()=>openDialog(t('About Blinkpress','Về Blinkpress'),'<p>'+t('A comic studio for keyboard, switches and touch. This website does not access the camera or microphone, or send your taps, stories or timing to a server. Timing resets on reload. A story link reopens its original choices. Anyone with that link or postcard can see them. It can remain in browser history, messages or clipboard history. Saved PNGs contain artwork and captions only.','Xưởng truyện dùng bàn phím, công tắc hoặc cảm ứng. Trang này không truy cập camera, micro hay gửi thao tác, câu chuyện và nhịp chạm tới máy chủ. Tải lại trang sẽ xóa nhịp chạm và mở lại các lựa chọn trong liên kết. Ai có liên kết hoặc bưu thiếp đều có thể xem. Liên kết có thể còn trong lịch sử duyệt web, tin nhắn hoặc bộ nhớ tạm. Tệp PNG chỉ chứa tranh và lời kể.')+'</p><p>'+t('The desktop edition uses Presage SmartSpectra. Watch blinks shows the recorded Windows session. Replay lab is a separate experiment with Pupil Invisible events.','Bản máy tính tích hợp Presage SmartSpectra. Mục Xem chớp mắt chiếu video thu trên Windows. Mục Phát lại dùng dữ liệu Pupil Invisible riêng.')+'</p><p>'+t('Design, stories, artwork and code made with OpenAI Codex.','Thiết kế, cốt truyện, tranh và mã nguồn được tạo cùng OpenAI Codex.')+' Fraunces, DM Sans, DM Mono · SIL OFL 1.1.</p>'+refs());
 
 
 // lab.js
@@ -2539,13 +2891,24 @@ function route(){
   const active=(k==='lablink')===lab;$(k).classList.toggle('active',active);
   if(active)$(k).setAttribute('aria-current','page');else $(k).removeAttribute('aria-current')
  }
+ const received=!lab && receivePage(location.hash);
  if(!lab)renderGame();else displayLab();
+ if(received){
+   announce(book().name+'. '+routeLabel(story,v)+'. '+book().caption(v.length,v)+' '+
+      (v.length===3?t('Comic complete.','Đã xong truyện.'):book().prompts[v.length]+' '+book().choices[v.length][idx]));
+ }
  if(document.activeElement?.blur)document.activeElement.blur();window.scrollTo(0,0)
 }
 $('lang').onclick=()=>{vi=!vi;translate();$('lang').blur()};
 document.querySelectorAll('[data-icon]').forEach(n=>n.innerHTML=icon(n.dataset.icon));
 window.addEventListener('hashchange',route);
 translate();route();
+document.fonts.ready.then(()=>{
+ if(!lab) {
+  if(v.length===3)paintSheet($('scene'),story,v);
+  else paintBook($('scene'),story,v,$('caption'));
+ }
+});
 function tick(time){
  if(lab&&running){
   playhead=Math.min(model.span,playhead+Math.max(0,time-stamp)*speed);stamp=time;
