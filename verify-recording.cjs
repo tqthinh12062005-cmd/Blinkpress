@@ -5,19 +5,21 @@ const { execFileSync } = require('node:child_process');
 const { readFileSync, mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 
-const base = 'Blinkpress-Partial-3of3';
+const base = 'Blinkpress-Paired';
 const clips = [
-  ['webm', 'vp8',  '51831e6cd031c234901b9faaf273c5df2628a05558ebcb333d851f40b00bef24'],
-  ['mp4',  'h264', '4e8623cdac8ca1aa8912f85723f461c145b655afc8dc409cf307a1b9fbc9b983'],
+  ['webm', 'vp8',  '8212e1e410f20af56bba552d42bfb42668d98c83a186be1258add8848db46062'],
+  ['mp4',  'h264', 'ad5005825ba6a0d37e1245cda53fdd249fe5afa580f01f9e77280b78c4ce4473'],
 ];
 // Frame presentation times from the original WebM, in milliseconds. These are not SDK timestamps.
 const times = [
-  0, 526, 714, 869, 1078, 1314, 1542, 1776, 1973, 2182,
-  2391, 2606, 2807, 3031, 3245, 3474, 3709, 4001, 4221, 4444,
-  4671, 4883, 5114, 5340, 5574, 5789, 6019, 6219, 6413, 6619,
-  6824, 7038, 7240, 7468, 7769, 7980, 8245, 8552, 8851, 9069,
-  9287, 9550, 9833, 10055, 10267, 10475, 10682, 10888, 11096, 11296,
-  11518, 11717, 11930, 12144, 12354, 12562, 12764, 12972, 13180, 13383,
+  0, 614, 835, 1076, 1366, 1582, 1930, 2203, 2441, 2697,
+  2918, 3165, 3376, 3608, 3835, 4057, 4311, 4596, 4866, 5100,
+  5316, 5526, 5718, 5918, 6119, 6314, 6521, 6710, 6913, 7113,
+  7317, 7499, 7691, 7920, 8115, 8315, 8509, 8696, 8894, 9086,
+  9288, 9502, 9707, 9912, 10116, 10313, 10518, 10712, 10959, 11241,
+  11448, 11720, 11957, 12191, 12419, 12658, 12883, 13144, 13408, 13646,
+  13848, 14069, 14275, 14497, 14708, 14920, 15132, 15366, 15581, 15770,
+  15966, 16169, 16359, 16571, 16764, 16972,
 ];
 
 function inspect(file, codec) {
@@ -30,19 +32,19 @@ function inspect(file, codec) {
   if (streams.length !== 1 || s.codec_type !== 'video' || s.codec_name !== codec ||
       s.width !== 1280 || s.height !== 720 || s.time_base !== '1/1000')
     throw Error('Unexpected streams, codec, image size or time base.');
-  if (Number(format.duration) !== 13.483 || frames.length !== times.length)
+  if (Number(format.duration) !== 17.072 || frames.length !== times.length)
     throw Error('Unexpected duration or frame count.');
   const bad = frames.findIndex((f, i) => f.pts !== times[i]);
   if (bad >= 0) throw Error('Timestamp mismatch at frame ' + (bad + 1) + '.');
   execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-xerror', '-i', file,
     '-fps_mode', 'passthrough', '-enc_time_base', '1:1000', '-f', 'null', '-']);
-  console.log('  Decoded 60 frames · 1280 × 720 · no audio · 13.483 s · all timestamps match');
+  console.log('  Decoded 76 frames · 1280 × 720 · no audio · 17.072 s · all timestamps match');
 }
 
 function exportFrames(dir) {
   mkdirSync(dir); // Refuse to reuse an existing directory.
   const source = join(__dirname, base + '.webm');
-  for (const ms of [3031, 3709, 7468, 9550]) {
+  for (const ms of [1930, 5526, 9502, 10959, 13144, 14275, 15581]) {
     const file = join(dir, (ms / 1000).toFixed(3) + 's.png');
     const png = execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-xerror', '-i', source,
       '-vf', "select='eq(n," + times.indexOf(ms) + ")'", '-frames:v', '1',
@@ -51,7 +53,7 @@ function exportFrames(dir) {
     writeFileSync(file, png, { flag: 'wx' });
     console.log('View', file);
   }
-  console.log('Compare the trace, choice counter and artwork across these four frames.');
+  console.log('Compare the trace, choice counter and artwork across these seven frames.');
 }
 
 function main(args) {

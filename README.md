@@ -4,23 +4,24 @@
 
 **[Watch the SmartSpectra recording](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/)** · [Change the ending](https://blinkpress-studio.pairedravioli32.chatgpt.site/?ending=22#play) · [Run the webcam edition](#run-the-desktop-smartspectra-edition) · [Read on DEV](https://dev.to/quc_thnh_trnh/blinkpress-draw-a-four-panel-comic-with-six-blinks-1p5k)
 
-[![Four panels from The Night Post beside the SmartSpectra trace at 9.550 seconds. A balloon lifts Pip into the sky and a flower becomes a whale’s floating garden. Play the recording.](Blinkpress-Partial-3of3.jpg)](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/)
+[![A whale carries a garden beneath the moon. Four finished panels beside the live SmartSpectra trace at 14.275 seconds. Play the recording.](Blinkpress-Paired.jpg)](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/)
 
-## Watch a whale grow a garden in 13 seconds
+## Why the flower needed three blinks
 
-The yellow line is `face.blinking.detected` from **Presage SmartSpectra Node SDK 3.5.0**. One blink holds the marker. A second confirms the choice. Watch what happens when the second blink never comes.
+In this **17-second Windows recording**, follow the yellow `face.blinking.detected` line from **Presage SmartSpectra Node SDK 3.5.0**. One blink holds a choice. A second confirms it. If tracking drops in between, what should the next blink do?
 
 | Frame time | Accepted blinks | What changes |
 | ---: | ---: | --- |
-| 1.542 s | 1 | Balloon turns red. The marker stops. |
-| 3.031 s | 1 | The hold expires. Pip is still on the roof. |
-| 3.709 s | 3 | **1/3** · A balloon carries Pip over the sleeping hills. |
-| 7.468 s | 5 | **2/3** · The spark opens into petals. |
-| 9.550 s | 7 | **3/3** · A whale grows a garden. All four panels of print 221 appear. |
+| 1.930 s | 2 | **1/3** · A balloon carries Pip over the hills. |
+| 5.100 s | 3 | The flower turns red. One more blink would print it. |
+| 5.526 s | 3 | Tracking pauses. The hold clears. Pip keeps the balloon. |
+| 9.502 s | 4 | Tracking has returned. The flower turns red again. The page still shows **1/3**. |
+| 10.959 s | 5 | **2/3** · The fresh pair opens the spark into petals. |
+| 13.144 s | 7 | **3/3** · A whale grows a floating garden. All four panels appear. |
 
-**The story is complete. Why the Partial label?** The recorder checks for an extra second of uninterrupted signal. Tracking pauses at 10.055 s and resumes at 13.180 s. The final frame still shows all three choices, 224 samples and seven accepted blinks. We kept the entire recording and its original status. The [frame log](VALIDATION.md#smartspectra-webcam-recording) explains the difference between the signal trace and the accepted count.
+**The recorder marked this take Paired.** The sample count rises from 197 to 224 in the first 1.131 seconds of the finished page, passing the one-second ending check. A later pause at 15.581 s leaves all three choices intact. Both pauses are visible in the original. The [frame log](VALIDATION.md#smartspectra-webcam-recording) includes the earlier Partial recordings for comparison.
 
-[Original WebM](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial-3of3.webm) · [MP4](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial-3of3.mp4) · [English descriptions](Blinkpress-Partial-3of3.vtt) · [Verify the files](VALIDATION.md#check-the-original-file) · [Recorder at capture](https://github.com/tqthinh12062005-cmd/Blinkpress/tree/3a301aad61d5ba51b10421f6ee29e2560e8f351b)
+[Original WebM](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Paired.webm) · [MP4](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Paired.mp4) · [English descriptions](Blinkpress-Paired.vtt) · [Verify the files](VALIDATION.md#check-the-original-file) · [Recorder source](https://github.com/tqthinh12062005-cmd/Blinkpress/tree/33742c723626b1d0fcf18e75c6ceaa2d18840310)
 
 ## Play in a browser
 
@@ -65,7 +66,7 @@ Use `npm start` for manual mode. The printed loopback URL opens practice first. 
 
 ## Judge walkthrough
 
-1. **Inspect the signal.** Open the [chapter player](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/). Compare **Hold expires** and **Pip takes flight**. Jump to **A floating garden** to see all four panels and the active trace in one frame.
+1. **Inspect the signal.** Open the [chapter player](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/). Compare **Hold cleared** and **Fresh hold**. Then step from **A floating garden** to **Still live** and watch the sample count rise.
 2. **Try the interaction without an account.** Use [Change the ending](https://blinkpress-studio.pairedravioli32.chatgpt.site/?ending=22#play). Pause the scan, tap once and wait. The panel stays put. Tap twice about half a second apart to print. Undo and try another recipient.
 3. **Trace the code.** [sensor.cjs](sensor.cjs) requests only `MetricType.BLINKING` and orders stable samples from `decodeMetrics(buf).face.blinking`. [input.js](input.js) turns rising edges into holds and choices. [app.js](app.js) applies the choice to the story. [art.js](art.js) draws the result from three integers. [recorder.js](recorder.js) checks a second switch against the panel changes.
 4. **Repeat on hardware** using the [camera checklist](VALIDATION.md#hardware-acceptance-checklist). A separate [offline check](verify-recording.cjs) inspects both published videos without a key or npm installation.
@@ -74,11 +75,11 @@ Use `npm start` for manual mode. The printed loopback URL opens practice first. 
 
 The native SDK uses the default camera in an isolated [worker](worker.cjs). A [loopback server](server.cjs) forwards status and timestamped blink flags to the local tab. No webcam frames enter the page. [WebM encoding](webm.js) runs on a second canvas with just the comic, controls and trace.
 
-Invalid tracking clears a hold. The next valid sample sequence needs a fresh low before a rising edge counts. Pairs use SDK timestamps. The guided recorder starts at 170–1500 ms per pair with an eight-second scan. Web practice and manual desktop mode start at 170–1050 ms. A confirmed pair starts an 800 ms cooldown. A 1.5-second gap in incoming samples pauses live scanning. Two ordinary blinks can still look intentional. These controls have not been evaluated in a user study.
+Invalid tracking clears a hold. The next valid sample sequence needs a fresh low before a rising edge counts. Pairs use SDK timestamps. The guided recorder starts at 170–1500 ms per pair with an eight-second scan. Web practice and manual desktop mode start at 170–1050 ms. A confirmed pair starts an 800 ms cooldown. A 1.5-second gap in incoming samples pauses live scanning. Two ordinary blinks can still look intentional.
 
 ## Consent and data handling
 
-The creator chose to publish both Windows recordings and their previews. They show blink timing and counts. Public copies can persist in downloads, caches and Git history. The portrait and illustrated films and their reproduction scripts need no camera access. [Blinkpress-Local.html](Blinkpress-Local.html) contains the separate MediaPipe edition used by the drawing test. If you open it directly, webcam play is optional. The desktop Presage edition has its own consent flow.
+The creator chose to publish the Windows recordings and their previews. They show blink timing and counts. Public copies can persist in downloads, caches and Git history. The portrait and illustrated films and their reproduction scripts need no camera access. [Blinkpress-Local.html](Blinkpress-Local.html) contains the separate MediaPipe edition used by the drawing test. If you open it directly, webcam play is optional. The desktop Presage edition has its own consent flow.
 
 - **Before capture** each camera session requires an adult’s consent. The guided recorder asks for permission to process camera input and record the blink trace together. Manual mode asks separately before recording. The browser is a local controller. The native SDK opens the camera and uses no microphone. The local HTTP server is intended for one trusted computer. Do not expose it through a tunnel or reverse proxy.
 - **Account access.** Guided sign-in opens Presage in your browser. Blinkpress asks the [SmartSpectra MCP service](https://presagetech.com/docs/smartspectra-sdk/mcp-server) for `api_keys:read` and calls only `api_keys.get`. Sign-in uses a short-lived return identifier in this tab’s session storage. The local Node process handles OAuth tokens in memory. Blinkpress never requests your Presage password or rotates your key. You can instead supply your own key locally.
@@ -91,7 +92,7 @@ The creator chose to publish both Windows recordings and their previews. They sh
 
 ## Tests and limitations
 
-The extracted desktop build passed **65 automated checks** on Linux x64 with Node 24. SmartSpectra 3.5.0 loaded and decoded a blink message. The SDK listed zero cameras in that environment. Separate Chromium tests exercised an early stop, a post-completion pause and a continuous ending with controlled events. The Windows clip above is from the preceding guided build. See [results, limitations and hardware checks](VALIDATION.md#software-checks).
+The extracted desktop build passed **65 automated checks** on Linux x64 with Node 24. SmartSpectra 3.5.0 loaded and decoded a blink message. The SDK listed zero cameras in that environment. Separate Chromium tests exercised an early stop, a post-completion pause and a continuous ending with controlled events. The Windows recording above shows the guided recorder completing a separate three-choice session after tracking recovered. The project has no independent user study yet. See [results, limitations and hardware checks](VALIDATION.md#software-checks).
 
 If no camera is listed, check the default device, close other camera apps and run `npm run doctor -- --require-camera`. If sign-in fails, verify your credits and blink access, then try **Use a key manually** locally. If tracking pauses, center one face in steady light. Stop if blinking feels uncomfortable.
 
