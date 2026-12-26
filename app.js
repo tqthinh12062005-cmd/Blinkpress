@@ -72,13 +72,14 @@
     }
     const n = votes.length;
     const count = 'REC  ' + n + ' / 3';
-    if (!ready || live.auto) {
+    if (locked) {
+      const seconds = Math.min(4, Math.max(1, Math.ceil((endingUntil-now-50)/1000)));
+      cue('end', n, 'Story complete · ' + seconds + (seconds === 1 ? ' second' : ' seconds') + ' left',
+        ready ? 'Keep facing the camera until it stops. No more pairs needed.' :
+          'Signal paused. Your choices are safe. Keep facing the camera until it stops.', count);
+    } else if (!ready || live.auto) {
       cue('wait', n, live.auto ? 'Look straight at the camera' : 'Signal paused',
         signalMessage || 'Wait for REC before starting your first pair.', 'WAIT');
-    } else if (locked) {
-      const seconds = Math.min(4, Math.max(1, Math.ceil((endingUntil-now-50)/1000)));
-      cue('end', n, 'Story complete · Hold still for ' + seconds + (seconds === 1 ? ' second' : ' seconds'),
-        'Keep this tab open. Recording stops and saves automatically.', count);
     } else if (sw.last < sw.lockUntil) {
       cue('rest', n, 'Choice confirmed · Rest', (3 - n) + (n === 1 ? ' choices' : ' choice') + ' left. Wait for the green prompt.', count);
     } else {
@@ -232,7 +233,14 @@
     if (proof) return startQuickCapture(proof);
     showQuick(result ? 'Sign-in cancelled or expired. The camera stayed off. Try again when ready.' : '');
   }
-  let reviewURL, reviewFile;
+  let reviewURL, reviewFile, reviewRoute;
+  $('savePrint').onclick = () => {
+    if (reviewRoute && $('takeReview').open) save(reviewRoute);
+  };
+  $('reviewRetry').onclick = () => {
+    closeDialog($('takeReview'));
+    showQuick();
+  };
   $('shareTake').onclick = async () => {
     if (!reviewFile || !$('takeReview').open) return;
     try {
@@ -248,25 +256,34 @@
     $('takeVideo').load();
     $('takeSave').removeAttribute('href');
     URL.revokeObjectURL(reviewURL);
-    reviewURL = reviewFile = null;
+    reviewURL = reviewFile = reviewRoute = null;
     $('shareTake').hidden = true;
   }
-  window.addEventListener('blinkpress:completed', ({ detail }) => {
-    if (!quickMode || document.hidden || live) return;
+  function reviewTake({ type, detail }) {
+    if (!quickMode || document.hidden || live || dialogOpen()) return;
     clearReview();
+    const paired = type === 'blinkpress:completed';
+    reviewRoute = detail.route.slice();
     reviewURL = URL.createObjectURL(detail.blob);
     $('takeVideo').src = $('takeSave').href = reviewURL;
-    $('takeSave').download = 'Blinkpress-Paired.' + (detail.blob.type.includes('mp4') ? 'mp4' : 'webm');
-    $('routeTaken').textContent = detail.route.map((v,i) => choices[i][v]).join(' → ');
-    $('takeDetails').textContent = detail.blinks + ' accepted blinks · 3 choices · Check Downloads for Blinkpress-Paired. If missing, use Save another copy.';
-    try {
-      const mime = detail.blob.type.includes('mp4') ? 'video/mp4' : 'video/webm';
-      reviewFile = new File([detail.blob], $('takeSave').download, { type: mime });
+    $('takeSave').download = detail.filename;
+    $('takeTitle').textContent = paired ? '3/3 choices recorded' : '3/3 choices · Partial video';
+    $('routeTaken').textContent = reviewRoute.map((v,i) => choices[i][v]).join(' → ');
+    $('takeDetails').textContent = paired
+      ? detail.blinks + ' accepted blinks · All checks passed. Look for Blinkpress-Paired in Downloads.'
+      : partial?.reason || detail.reason;
+    $('takeReview').classList.toggle('partial', !paired);
+    $('takeSave').textContent = paired ? 'Save another copy' : 'Save Partial video';
+    $('reviewRetry').hidden = paired;
+    if (paired) try {
+      reviewFile = new File([detail.blob], detail.filename, { type: 'video/webm' });
       $('shareTake').hidden = !(navigator.share && navigator.canShare?.({ files: [reviewFile] }));
     } catch { $('shareTake').hidden = true; }
     show('takeReview');
     if (!$('reduce').checked) $('takeVideo').play().catch(() => {});
-  });
+  }
+  window.addEventListener('blinkpress:completed', reviewTake);
+  window.addEventListener('blinkpress:partial', reviewTake);
   const dialogOpen = () => Boolean(document.querySelector('dialog[open]'));
   const labels = () =>
     votes.length === 3
@@ -467,13 +484,13 @@
     resetInput();
     render();
   }
-  function save() {
+  function save(route = votes) {
     const output = document.createElement('canvas');
     output.width = 2880;
     output.height = 1920;
-    draw(output, votes);
+    draw(output, route);
     const a = document.createElement('a');
-    a.download = 'Night-Post-' + votes.map((n) => n + 1).join('') + '.png';
+    a.download = 'Night-Post-' + route.map((n) => n + 1).join('') + '.png';
     a.href = output.toDataURL('image/png');
     a.click();
     note('Comic exported. Check Downloads for the high-resolution PNG.');

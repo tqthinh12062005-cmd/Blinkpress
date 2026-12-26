@@ -89,7 +89,7 @@ test('a compact range rejects the late edge of a default pair', () => {
   assert.equal(press(sw, 1420), 'choose');
 });
 
-const { TakeCheck } = require('./recorder.js');
+const { TakeCheck, reportTake } = require('./recorder.js');
 // No camera session, browser, media stream or credentials in these tests.
 function take() {
   const check = new TakeCheck(BlinkSwitch, { minMs: 200, windowMs: 1050 });
@@ -197,4 +197,46 @@ test('a burst that skips a panel on the recording canvas cannot finish a take', 
   check.frame(4600, state, true);
   assert.equal(check.failed, true);
   assert.equal(check.complete, null);
+});
+
+test('3/3 and a signal pause 505 ms into the ending remain Partial after recovery', () => {
+  const { check, state, pair } = take();
+  [100, 1500, 2900].forEach(t => pair(t));
+  check.frame(3400, state, true);
+  check.frame(3905, { ...state, ready: false }, false);
+  state.samples++;
+  check.sample(5300, false, state);
+  check.frame(5400, state, true);
+  const report = reportTake({ check, finalPrints: state.prints }, true);
+  assert.equal(state.prints, 3);
+  assert.equal(check.complete, null);
+  assert.equal(report.status, 'Partial');
+  assert.match(report.reason, /signal paused during the one-second ending check/);
+});
+
+test('an early stop does not imply a tracking fault', () => {
+  const { check, state, pair } = take();
+  pair(100);
+  assert.match(reportTake({ check, finalPrints: 1 }, true).reason, /before three choices/);
+  pair(1500);
+  pair(2900);
+  check.frame(3400, state, true);
+  const report = reportTake({ check, finalPrints: 3 }, true);
+  assert.equal(report.status, 'Partial');
+  assert.match(report.reason, /ending check did not finish/);
+});
+
+test('a checked ending still requires working encoding and first-frame playback', () => {
+  const { check, state, pair } = take();
+  [100, 1500, 2900].forEach(t => pair(t));
+  check.frame(3400, state, true);
+  state.samples++;
+  check.sample(4400, false, state);
+  check.frame(4400, state, true);
+  const session = { check, finalPrints: 3 };
+  assert.equal(reportTake(session, true).status, 'Paired');
+  assert.equal(reportTake(session, false).status, 'Partial');
+  assert.match(reportTake(session, false).reason, /first frame/);
+  assert.deepEqual(reportTake({ ...session, error: 'Encoding failed' }, true),
+    { status: 'Partial', reason: 'Encoding failed' });
 });

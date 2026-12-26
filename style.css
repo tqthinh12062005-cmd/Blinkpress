@@ -842,12 +842,15 @@ body.coaching #signal #message {margin-block:5px}
 #takeReview #takeVideo { max-height:48vh; object-fit:contain }
 #takeReview .quickActions {margin-top:12px}
 #takeReview #takeDetails {margin-bottom:6px}
+#takeReview.partial #takeDetails {color:var(--accent)}
+#takeReview #takeSave {color:var(--teal);font-weight:700;padding-block:10px}
+#takeReview .quickActions {border-top:1px solid var(--rule);padding-top:10px;gap:6px 18px}
 @media(max-width:650px) { #pairCue {display:none} }
 @media(max-height:735px) {
   #takeReview {padding:18px 24px}
   #takeReview h2 {font-size:29px;margin:8px 0}
   #takeReview p {font-size:14px;margin:7px 0}
-  #takeReview #takeVideo {max-height:44vh}
+  #takeReview #takeVideo {max-height:40vh}
   #quick {padding:16px 24px}
   #quick .quickSteps > div {font-size:13px}
   #quick #videoCheck {margin:3px 0}

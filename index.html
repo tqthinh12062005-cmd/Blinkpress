@@ -66,10 +66,12 @@
   </div>
   <p id="signupHelp" hidden>Enter your details on Presage and activate the account by email. Return here to connect. Blinkpress never needs your password.</p>
   <p class="routeHint">First highlights &nbsp; <b>Balloon → A flower → The whale</b></p>
-  <p>The clip shows story choices, counts and your blink trace. No face or audio is recorded. Nothing is published automatically.</p>
+  <p>Your local video includes the story, blink trace and counts. It contains no face or audio. Nothing is published automatically. Press <b>Esc</b> to stop.</p>
+  <p>Camera images stay on this device. <a target="_blank" rel="noopener noreferrer" href="https://presagetech.com/legal/privacy-policy#b">Presage’s policy</a> describes automatic AI Insights with Anthropic for derived measurements. This cannot be disabled. Blinkpress requests only blinks and uses no Insights.</p>
   <details id="quickDetails">
     <summary>Account, recording &amp; privacy</summary>
-    <p>Use a physical camera, alone in frame. Presage processes face images on this device. Only blink detection is requested. Account, usage and device metadata can be processed in the US. The SDK can send derived measurements for automatic AI Insights. Diagnostic telemetry is off. Usage may consume credits. <a target="_blank" rel="noreferrer" href="https://presagetech.com/legal/privacy-policy#b">Read the SDK policy</a>.</p>
+    <p>Use a physical camera, alone in frame. Presage processes account, usage and device metadata in the US. Diagnostic telemetry is off. Usage may consume credits. We have not independently measured what the service receives for a blink-only session.</p>
+    <p>Presage may retain Insights for the account lifetime plus up to 60 days, usage logs up to 365 days, backups up to 90 days and audit records up to seven years. De-identified data may persist indefinitely. Exceptions apply. Contact support@presagetech.com for deletion requests.</p>
     <p>Automatic sign-in asks Presage for read-only access to the current SDK key. The app keeps a short-lived return identifier in this tab. With your permission it saves the SDK key in your operating system’s credential store after the first stable signal. Other people using your computer account may be able to use it. Use Forget saved key to remove this local copy. Presage credentials and your account are unchanged.</p>
     <p>Esc, Stop camera or switching tabs ends capture. Recording lasts at most two minutes. A partial take may download. Remove saved videos yourself. Review the file before deciding whether to share it.</p>
   </details>
@@ -87,15 +89,21 @@
   <p id="quickStatus" role="status" hidden></p>
   <div class="quickActions"><button class="primary" disabled id="quickStart">Connect &amp; record</button><button class="done">Practice without camera</button></div>
 </dialog>
-<dialog id="takeReview" aria-labelledby="takeTitle">
+<dialog id="takeReview" aria-labelledby="takeTitle" aria-describedby="routeTaken takeDetails">
   <button class="x" aria-label="Close">×</button>
   <div class="eyebrow">Local review &nbsp; / &nbsp; Camera off</div>
   <h2 id="takeTitle">3/3 choices recorded</h2>
   <p id="routeTaken"></p>
   <video id="takeVideo" muted playsinline controls preload="metadata" aria-label="Review recording"></video>
   <p id="takeDetails"></p>
-  <p>Review all four panels and your blink trace before sharing. The recording stays on this device until you share it.</p>
-  <div class="quickActions"><a id="takeSave" download>Save another copy</a><button id="shareTake" hidden>Share video…</button><button class="primary done">Done</button></div>
+  <p>Review the video before sharing. Only the video includes your blink trace. The PNG contains just your comic.</p>
+  <div class="quickActions">
+    <button id="savePrint">Save comic PNG</button>
+    <a id="takeSave" download>Save another copy</a>
+    <button id="shareTake" hidden>Share video…</button>
+    <button id="reviewRetry" hidden>Try again</button>
+    <button class="primary done">Done</button>
+  </div>
 </dialog>
 <dialog id="instructions" aria-labelledby="ht"><button class="x" aria-label="Close">×</button><h2 id="ht">Six blinks, one comic.</h2>
 <p>Help Pip deliver the last spark of daylight. The marker moves through the choices and loops back. There’s no score or deadline.</p>

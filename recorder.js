@@ -12,21 +12,26 @@
       this.panels = 0;
       this.shown = -1;
       this.failed = false;
+      this.failureReason = '';
       this.endAt = null;
       this.complete = null;
+    }
+    fail(reason) {
+      if (this.failed || this.complete) return;
+      this.failed = true;
+      this.failureReason = reason;
     }
     invalidate() {
       this.input.reset();
       this.endAt = null;
-      // If the last pair was never rendered, recovering later cannot show
-      // its effect. A subsequent clean take is needed.
-      if (this.panels === 3 && !this.complete) this.failed = true;
+      // Recovering the trace cannot retroactively verify the first second.
+      if (this.panels === 3) this.fail('The signal paused during the one-second ending check. Stay in view until the camera stops.');
     }
     sample(at, closed, state) {
       if (this.failed || this.complete) return;
       if (!state.live || !state.ready || !Number.isFinite(at) ||
           at <= this.last || typeof closed !== 'boolean') {
-        this.failed = true;
+        this.fail('The sample stream could not be checked. Try a fresh recording.');
         return;
       }
       this.last = at;
@@ -36,7 +41,7 @@
       const paired = action === 'choose';
       const validMove = delta === 1 || (this.panels > 0 && delta === -1);
       if ((paired ? !validMove : delta !== 0) || state.armed !== (this.input.first !== null)) {
-        this.failed = true;
+        this.fail('The blink pairs and story changes did not match. Try a fresh recording.');
         return;
       }
       this.panels = state.prints;
@@ -45,13 +50,16 @@
       if (this.complete || this.failed) return;
       if (state.live && state.ready && hasTrace && state.prints === this.panels) {
         // A burst must not skip an illustration in the recorded walkthrough.
-        if (this.panels > this.shown + 1) this.failed = true;
+        if (this.panels > this.shown + 1) this.fail('The recording missed a panel. Wait for each illustration before the next pair.');
         else this.shown = this.panels;
       }
       if (this.failed || this.panels !== 3) return;
-      if (!state.live || !state.ready || !hasTrace || !state.finished ||
-          state.prints !== 3 || state.blinks < 6 || state.samples < 12) {
-        this.failed = true;
+      if (!state.live || !state.ready || !hasTrace) {
+        this.invalidate();
+        return;
+      }
+      if (!state.finished || state.prints !== 3 || state.blinks < 6 || state.samples < 12) {
+        this.fail('The final panel or its blink counts could not be confirmed. Try a fresh recording.');
         return;
       }
       if (this.endAt === null) {
@@ -63,8 +71,21 @@
       }
     }
   }
+  // A completed story is distinct from a fully checked video. In particular,
+  // the last choice can precede a tracking interruption or an encoding fault.
+  function reportTake({ error, check, finalPrints }, decodes) {
+    if (!error && decodes && finalPrints === 3 && !check.failed && check.complete) {
+      return { status: 'Paired', reason: '' };
+    }
+    const reason = error || (!decodes
+      ? 'The first frame could not be checked. Try another take in Chrome or Edge.'
+      : finalPrints < 3
+        ? 'Recording ended before three choices. Keep the tab open until it saves automatically.'
+        : check.failureReason || 'The ending check did not finish. Stay in view until the automatic download.');
+    return { status: 'Partial', reason };
+  }
   if (typeof module === 'object' && module.exports) {
-    module.exports = { TakeCheck };
+    module.exports = { TakeCheck, reportTake };
     return;
   }
   const W = 1600,
@@ -158,9 +179,9 @@
       ctx.strokeStyle = gold;
       ctx.stroke();
     }
-    label(state.samples.toLocaleString('en-US') + ' samples', 1110, 355, 22, white, 700);
+    label(state.samples.toLocaleString('en-US') + (state.samples === 1 ? ' sample' : ' samples'), 1110, 355, 22, white, 700);
     label(
-      state.blinks + (state.blinks === 1 ? ' blink' : ' blinks'),
+      state.blinks + (state.blinks === 1 ? ' accepted blink' : ' accepted blinks'),
       1532,
       355,
       22,
@@ -180,7 +201,8 @@
     label(phase, 1086, 429, 22, state.armed ? red : teal, 700);
     label(state.prints + ' / 3 choices', 1556, 429, 21, ink, 700, sans, 'right');
     const headline =
-      !ready ? 'Waiting for a stable signal.' : state.headline || (state.finished ? 'Your story is ready.' : 'Watch the highlight.');
+      !ready ? (state.finished ? 'Page complete. Signal paused.' : 'Waiting for a stable signal.') :
+        state.headline || (state.finished ? 'Your story is ready.' : 'Watch the highlight.');
     ctx.font = '700 31px ' + serif;
     const lines = [''];
     for (const word of headline.split(/\s+/)) {
@@ -344,28 +366,24 @@
         const blob = s.mux.finish(Math.max(s.duration, s.lastTime + 100));
         const url = URL.createObjectURL(blob);
         const decodes = await playable(url).catch(() => false);
-        const complete = !s.error && decodes && s.check.complete;
+        const { status, reason } = reportTake(s, decodes);
+        const complete = status === 'Paired';
         const link = document.createElement('a');
         link.href = url;
-        link.download = (complete ? 'Blinkpress-Paired-' : 'Blinkpress-Partial-') +
+        link.download = 'Blinkpress-' + status + '-' +
           new Date().toISOString().replace(/[:.]/g, '-') + '.webm';
         document.body.appendChild(link);
         try { link.click(); } finally { link.remove(); }
         setTimeout(() => URL.revokeObjectURL(url), 60000);
         session = null;
-        const reason = s.error || (!decodes
-          ? 'The first frame could not be checked. Try another take in Chrome or Edge.'
-          : s.finalPrints < 3
-            ? 'Recording ended before three choices. Keep the tab open until it saves automatically.'
-            : s.check.failed
-              ? 'The signal or a story step could not be verified. Keep the camera steady through the ending.'
-              : 'The ending was cut short. Stay in view until the automatic download.');
         const message = complete
           ? 'Three paired choices and the ending were shown. Check Downloads or save another copy.'
           : 'Partial take · ' + s.finalPrints + ' / 3 choices. ' + reason;
         notify(message, false, complete ? null : { n: s.finalPrints, reason });
-        if (complete) {
-          window.dispatchEvent(new CustomEvent('blinkpress:completed', { detail: { blob, route: s.finalRoute, ...complete } }));
+        if (decodes && s.finalPrints === 3) {
+          // A partial review never dispatches the success event.
+          const detail = { blob, route: s.finalRoute, filename: link.download, reason, ...s.check.complete };
+          window.dispatchEvent(new CustomEvent(complete ? 'blinkpress:completed' : 'blinkpress:partial', { detail }));
         }
       } catch {
         session = null;

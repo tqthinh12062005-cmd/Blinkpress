@@ -2,6 +2,8 @@
 
 ## SmartSpectra webcam recording
 
+**[Step through the seven moments](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/)** · [English descriptions](Blinkpress-Partial-3of3.vtt) · [Capture build](https://github.com/tqthinh12062005-cmd/Blinkpress/tree/3a301aad61d5ba51b10421f6ee29e2560e8f351b)
+
 **[Watch the full story](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial-3of3.mp4)** · [Original WebM](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial-3of3.webm) · [Looping preview](Blinkpress-Partial-3of3.gif) · [Camera adapter](sensor.cjs) · [Pair logic](input.js) · [Recorder](recorder.js)
 
 The Windows recorder shows **SmartSpectra Node SDK 3.5.0** and the yellow `face.blinking.detected` trace. The story reaches **3/3** at 9.550 s. The recording retains the **Partial** label because the signal pauses during the separate ending check. All four panels remain on screen through the last frame.
@@ -34,11 +36,20 @@ These times identify the first video frames showing each state. The switch uses 
 
 The published WebM is byte-for-byte the uploaded recording with a shorter name. All 60 frames decode at 1280 × 720. The 13.483-second clip has one VP8 video stream, no audio track and no visible face or credentials. The [MP4](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial-3of3.mp4) preserves the resolution, duration and all 60 presentation timestamps. Its [poster](Blinkpress-Partial-3of3.jpg) is the frame at 9.550 s. The looping GIF uses every frame with timestamps rounded to hundredths of a second.
 
+From the full repository, use Node.js 24 to compare both files against the [published checksums](verify-recording.cjs). No install, account or camera is required for this step.
+
 ```sh
-ffprobe -v error -count_frames -show_entries stream=codec_name,width,height,nb_read_frames:format=duration Blinkpress-Partial-3of3.webm
-ffmpeg -v error -xerror -i Blinkpress-Partial-3of3.webm -fps_mode passthrough -enc_time_base 1:1000 -f null -
-sha256sum Blinkpress-Partial-3of3.webm
+node verify-recording.cjs --hash-only
 ```
+
+With a current FFmpeg and ffprobe on your PATH, decode both files and compare every presentation timestamp. To export the four key frames for visual inspection, use the second command with a new directory name.
+
+```sh
+node verify-recording.cjs
+node verify-recording.cjs --frames review
+```
+
+Compare the choice counters on the four exported PNGs, from the expired hold at 3.031 s to the finished story at 9.550 s. The tool checks the published files and timestamps. It does not infer the player's intent or authenticate the input device.
 
 Expected SHA-256 for the 13.483-second WebM is `51831e6cd031c234901b9faaf273c5df2628a05558ebcb333d851f40b00bef24`.
 
@@ -79,11 +90,14 @@ The automated checks ran separately on Linux x64 with Node 24 and SmartSpectra 3
 | --- | --- |
 | Native library and SDK codec | Loaded the installed native binary and round-tripped a blink message. |
 | Device discovery | The SDK returned **0 cameras**. The strict check exited with code 2. No permission or account test was attempted. |
-| `npm test` | **62 passed, 0 failed** with controlled inputs. Four delayed observations from a period of invalid tracking produced zero choices. Three valid pairs in synthetic SDK messages produced three choices. |
+| `npm test` | **65 passed, 0 failed** with controlled inputs. Four delayed observations from a period of invalid tracking produced zero choices. Three valid pairs in synthetic SDK messages produced three choices. |
 | Local Chromium 141, synthetic events | A 940 ms source interval still paired when the browser received the edges more than 1.1 seconds apart. Enter and Space could not advance the story during recording. |
-| Local recorder, synthetic events | With MediaRecorder and canvas stream capture disabled, Chromium produced a 14-frame Partial after one choice and a 72-frame Paired after three choices. Both VP8 WebM files decoded at 1280 × 720 with no audio track. These synthetic test clips were deleted. |
+| Local recorder, synthetic events | The latest Chromium run produced a 10-frame early stop (Partial), a 74-frame 3/3 take with interrupted tracking (Partial) and a 76-frame 3/3 take with uninterrupted tracking (Paired). All three silent 720p WebM files decoded. They were deleted after the test. |
+| Local review | Both finished stories allowed a byte-identical second copy and a separate 2880 × 1920 comic PNG. The interrupted take kept its explanation and Partial filename. Retry returned to the consent screen. |
 
-The cleanly extracted desktop ZIP loaded SmartSpectra on Linux x64, checked the native codec and passed all 62 software tests. The Windows recordings above came from separate sessions. The three-choice take shows the full story with an interruption during the ending check. The automated tests do not certify the camera or the account.
+A regression test simulates a pause 505 ms after the story finishes. Recovery cannot change the check result. The original Windows take was made with the [earlier guided build](https://github.com/tqthinh12062005-cmd/Blinkpress/tree/3a301aad61d5ba51b10421f6ee29e2560e8f351b). The current build separates story completion from video status in the review dialog.
+
+The cleanly extracted desktop ZIP loaded SmartSpectra on Linux x64, checked the native codec and passed all 65 software tests. The Windows recordings above came from separate sessions. The three-choice take shows the full story with an interruption during the ending check. The automated tests do not certify the camera or the account.
 
 Nine additional Chromium scenarios used simulated authorization, a test credential store and synthetic input. They covered registration navigation, successful sign-in and recording, a return visit with a saved key, opting out of storage, missing stable samples, storage errors, denied authorization and a mismatched callback. No actual account was created, no real API key was retrieved and OS credential persistence was not verified.
 
@@ -183,7 +197,7 @@ Use this procedure to evaluate a complete three-choice run with a consenting adu
 1. Confirm that the default source is a physical webcam. Run the [guided recorder](README.md#record-without-showing-your-face). Keep the terminal open. Before you consent, check that the camera is off.
 2. Sign in with your own authorized Presage account and approve read-only key access, or use a locally configured key. Allow camera access. Confirm the camera indicator and wait for **REC · SmartSpectra · Live**. A rising sample count and a changing detection trace should appear.
 3. Complete three choices using only blink pairs. Check that a first blink holds the marker and that a second confirms the same choice. Wait through the four-second ending. Confirm that the camera turns off.
-4. Review the entire downloaded video. It should show the SmartSpectra trace and counts, choices changing after blink pairs, and the final comic. Check that it contains no face, audio or credentials. **Paired** means the recorder checked the illustrated stages, ongoing samples during the ending and local decoding of the first frame. Keep **Partial** excerpts labeled with the actual number of choices. A complete run requires all three choices and the ending.
+4. Review the entire downloaded video. It should show the SmartSpectra trace and counts, choices changing after blink pairs, and the final comic. Check that it contains no face, audio or credentials. **Paired** means the recorder checked the illustrated stages, ongoing samples during the ending and local decoding of the first frame. Keep **Partial** excerpts labeled with the actual number of choices. A 3/3 story can still have a Partial file if the signal pauses in the first second of the ending.
 5. Keep the clip private unless the person recorded has agreed to public sharing of blink data. After any authorized publication, check playback and the repository from a signed-out browser and compare the article with the actual recording.
 
 ### Additional checks for maintainers

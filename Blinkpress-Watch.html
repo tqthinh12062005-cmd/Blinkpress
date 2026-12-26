@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#faf6eb">
+<title>Blinkpress · The SmartSpectra recording</title>
+<meta name="description" content="See three blink pairs turn a spark into a whale’s floating garden. Step through the recorded SmartSpectra signal, then choose a different ending.">
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 50'%3E%3Cpath fill='%23dd4725' d='M1 25Q25-7 49 25Q25 57 1 25'/%3E%3Ccircle cx='25' cy='25' r='11' fill='%23112833'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box} :root{--ink:#102e36;--teal:#115650;--red:#b33119;--gold:#ffcf61;--rule:#c8c9b9;--muted:#365957;--mono:Code,monospace;--serif:Title,Georgia,serif}
+body{margin:0;color:var(--ink);background:#faf6eb;font:1rem/1.45 Desk,system-ui,sans-serif}
+.wrap{width:min(92%,1240px);margin-inline:auto}
+a,button,summary{touch-action:manipulation;color:var(--teal);text-underline-offset:4px;font-weight:700;cursor:pointer}
+a:hover,summary:hover{color:var(--red)}
+:focus-visible{outline:3px solid #007892;outline-offset:4px}
+header{border-bottom:1px solid var(--rule)}
+nav,.logo,.row,footer,.links,figcaption,.end{display:flex;align-items:center;gap:16px}
+nav,footer,figcaption,.end{justify-content:space-between;flex-wrap:wrap}
+nav{min-height:70px;gap:9px}
+nav a,.end a{text-decoration:none}
+.logo{gap:10px;font:700 2rem var(--serif);color:var(--ink);letter-spacing:-.04em}
+h1,h2,p,figure{margin:0}
+h1{font:700 clamp(2.25rem,4.2vw,3.95rem)/1.07 var(--serif);letter-spacing:-.045em;text-wrap:balance}
+h1 em{color:var(--red);font-weight:400}
+.kicker,.small,time,.stepcount{font:.875rem/1.4 var(--mono);color:var(--teal)}
+.kicker{margin:1.6rem 0 .45rem;letter-spacing:.065em;text-transform:uppercase}
+.layout{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(325px,1fr);gap:clamp(24px,3.3vw,46px);margin:1.6rem 0 1.25rem;align-items:start}
+video{width:100%;display:block;aspect-ratio:16/9;background:#112f35;border:2px solid var(--ink);border-radius:7px}
+video::cue{font:1rem Desk,sans-serif;background:#102e36e5}
+figcaption{gap:.5rem 1rem;margin-top:12px}
+.links{flex-wrap:wrap;gap:10px 18px}
+button{font:700 .96rem Desk,system-ui,sans-serif;background:transparent;border:0;padding:0;min-height:42px}
+#play,.end a{background:var(--red);border-radius:7px;color:#fff;padding:11px 17px;min-width:8rem;text-align:center;font-size:1rem}
+#play:hover,.end a:hover{background:#912815}
+#speed{border:1px solid #9caf9d;padding-inline:12px;border-radius:7px}
+#speed[aria-pressed=true]{background:var(--ink);color:#fff}
+h2{font:700 clamp(1.5rem,2vw,2rem)/1.14 var(--serif);letter-spacing:-.025em}
+.intro{margin:.45rem 0 1rem;color:var(--muted)}
+#chapters{border-top:1px solid var(--rule)}
+#chapters button{display:grid;grid-template-columns:4.5rem 1fr auto;align-items:center;text-align:left;gap:.5rem;width:100%;min-height:3.12rem;border-bottom:1px solid var(--rule);color:var(--ink);padding:.5rem .65rem;font-size:1rem}
+#chapters button:hover{background:#f2e7cd}
+#chapters button[aria-current=true]{color:#fff;background:var(--teal);box-shadow:inset 4px 0 var(--gold)}
+#chapters button[aria-current=true] .small,#chapters button[aria-current=true] .stepcount{color:var(--gold)}
+#caption{min-height:4.5rem;margin-top:12px;color:var(--muted);font-size:1rem}
+.end{padding:1.3rem 1.55rem;background:var(--ink);color:#fff9ee;border-radius:8px}
+.end a{background:var(--gold);color:var(--ink)}.end a:hover{background:#ffe4a6}
+.end p{margin-top:5px;color:#e0ebe7}.end h2{font-size:1.6rem}
+.notes{display:grid;grid-template-columns:1fr 1fr;gap:1rem 3rem;padding:1.45rem 0}
+.notes p{color:var(--muted);margin:.5rem 0 .9rem}.notes summary{font-size:1.06rem}
+.notes details{min-width:0}code{word-break:break-word}
+footer{border-top:1px solid var(--rule);padding:1.25rem 0 2rem}
+small{color:var(--muted);font-size:.9rem}
+[hidden]{display:none!important}
+@media(min-width:900px) and (max-height:820px){.kicker{margin-top:1rem}.layout{margin:1rem 0}.wrap{width:min(92%,1150px)}nav{min-height:62px}#chapters button{min-height:2.75rem}h1{font-size:3rem}.intro{margin-bottom:.65rem}}
+@media(max-width:900px){.layout,.notes{grid-template-columns:1fr}.wrap{width:min(93%,740px)}.layout{margin:1rem 0;gap:1rem}.end{padding:1.15rem}.kicker{margin-top:1rem;font-size:.8rem}#caption{min-height:3rem}#chapters button{min-height:2.9rem}nav{min-height:60px}.logo{font-size:1.6rem}.logo svg{width:36px}.intro{margin-bottom:.65rem}}
+@media(max-width:490px){.logo{font-size:1.44rem;gap:6px}.row{gap:12px}nav .row a:first-child{display:none}.kicker{font-size:.77rem;letter-spacing:.03em}h1{font-size:2.05rem}#chapters button{grid-template-columns:4rem 1fr auto;padding-inline:.5rem;font-size:.96rem}#chapters .small,.stepcount{font-size:.8rem}.end a{width:100%}#speed{padding-inline:9px}#play{min-width:7rem}figcaption .links{gap:12px}footer .links{gap:14px}.end p{font-size:.95rem}}
+</style>
+</head>
+<body>
+<header><nav class="wrap" aria-label="Studio"><a class="logo" href="Blinkpress-Studio.html"><svg width="44" height="40" viewBox="0 0 56 46" aria-hidden="true"><path d="M1 25Q28-9 55 25Q28 58 1 25" fill="#e1512d"/><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M16 9l-3-4M28 6V1M40 9l3-4"/></g><circle cx="28" cy="25" r="12.5" fill="currentColor"/><path d="M28 15Q29 24 36 25Q29 26 28 35Q27 26 20 25Q27 24 28 15" fill="#ffda74"/></svg>Blinkpress</a><div class="row"><a href="https://github.com/tqthinh12062005-cmd/Blinkpress">Source code</a><a href="Blinkpress-Studio.html#play">Play the story</a></div></nav></header>
+<main class="wrap">
+<p class="kicker">SmartSpectra Node SDK 3.5.0 &nbsp; / &nbsp; Windows webcam</p>
+<h1>How a whale grew <em>a garden.</em></h1>
+<div class="layout">
+<figure>
+<video id="film" width="1280" height="720" style="height:auto" controls playsinline preload="metadata" poster="Blinkpress-Partial-3of3.jpg" aria-label="Pip's comic beside the recorded blink signal" aria-describedby="explain">
+<source src="Blinkpress-Partial-3of3.mp4" type="video/mp4">
+<source src="Blinkpress-Partial-3of3.webm" type="video/webm">
+<track kind="captions" label="English descriptions" srclang="en" src="Blinkpress-Partial-3of3.vtt">
+</video>
+<figcaption><div class="links"><button id="play" type="button" aria-controls="film">Play recording</button><button id="speed" type="button" aria-pressed="false" aria-controls="film">Half speed</button></div><small>13.48 s · Silent · English CC</small></figcaption>
+<p hidden id="fallback" role="status">If playback is unavailable, <a href="Blinkpress-Partial-3of3.mp4" download>download the MP4</a> or use the original WebM below.</p>
+</figure>
+<section aria-labelledby="steps">
+<h2 id="steps">Follow the yellow trace</h2>
+<p class="intro" id="explain">One blink holds a choice. A second prints it. Select a moment to pause on that frame.</p>
+<div id="chapters">
+<button data-at="1.542"><span class="small">1.542 s</span>Balloon held<span class="stepcount">0/3</span></button>
+<button data-at="3.031"><span class="small">3.031 s</span>Hold expires<span class="stepcount">0/3</span></button>
+<button data-at="3.709"><span class="small">3.709 s</span>Pip takes flight<span class="stepcount">1/3</span></button>
+<button data-at="7.468"><span class="small">7.468 s</span>Petals open<span class="stepcount">2/3</span></button>
+<button data-at="9.550"><span class="small">9.550 s</span>A floating garden<span class="stepcount">3/3</span></button>
+<button data-at="10.055"><span class="small">10.055 s</span>Signal pauses<span class="stepcount">3/3</span></button>
+<button data-at="13.180"><span class="small">13.180 s</span>Signal returns<span class="stepcount">3/3</span></button>
+</div>
+<p id="caption" role="status">This recording shows the comic and blink flags. Your camera and microphone stay off.</p>
+</section>
+</div>
+<section class="end"><div><h2>Who else could use a little daylight?</h2><p>Keep the balloon and flower. Pick a new recipient in the camera-free studio.</p></div><a href="Blinkpress-Studio.html?ending=22#play">Change the ending</a></section>
+<div class="notes">
+<details open><summary>Why the recording says Partial</summary>
+<p>The game reaches 3/3 at 9.550 s. The recorder checks for one more second of tracking. The signal pauses 0.505 s into that check. The page stays complete and the signal returns before the clip ends.</p>
+<p>The last frame shows 224 samples and seven accepted blinks. The first hold expired. Three pairs made the story. Chapter times come from the video clock. The SDK times each blink separately.</p>
+<div class="links"><a href="Blinkpress-Partial-3of3.webm" download>Original WebM</a><a href="Blinkpress-Partial-3of3.mp4" download>MP4</a><a href="https://github.com/tqthinh12062005-cmd/Blinkpress/blob/main/VALIDATION.md#smartspectra-webcam-recording">Frame log</a></div>
+</details>
+<details open><summary>Try blink control on desktop</summary>
+<p>The desktop edition reads <code>face.blinking.detected</code> from SmartSpectra. It keeps the artwork separate from the camera feed. The recording includes the blink trace and counts, which can be sensitive.</p>
+<p>Live play requires an adult player, consent, a webcam and a Presage account with blink access and credits. This page only plays the recorded session.</p>
+<div class="links"><a href="https://github.com/tqthinh12062005-cmd/Blinkpress#run-the-desktop-smartspectra-edition">Desktop setup</a><a href="https://github.com/tqthinh12062005-cmd/Blinkpress#consent-and-data-handling">Consent &amp; privacy</a></div>
+</details>
+</div>
+</main>
+<footer class="wrap"><small>Blinkpress &nbsp; / &nbsp; The Night Post &nbsp; · &nbsp; Print 221</small><div class="links"><a href="Blinkpress-Studio.html#replay">Replay lab</a><a href="https://dev.to/quc_thnh_trnh/blinkpress-draw-a-four-panel-comic-with-six-blinks-1p5k">Read on DEV</a></div></footer>
+<script>
+'use strict';
+const film=document.querySelector('#film'), play=document.querySelector('#play'), speed=document.querySelector('#speed');
+const caption=document.querySelector('#caption'), fallback=document.querySelector('#fallback');
+const moments=Array.from(document.querySelectorAll('[data-at]'));
+const descriptions=[
+ 'A blink holds Balloon. Pip waits on the roof for confirmation.',
+ 'The hold runs out. The counter stays at zero and the scanner resumes.',
+ 'The next two accepted blinks send Pip over the sleeping hills.',
+ 'The second pair turns the spark into a flower. The next pulse falls in the cooldown.',
+ 'The third pair selects the whale. All four panels of print 221 appear together.',
+ 'The signal pauses after the last choice. The recorder keeps its Partial label.',
+ 'Live samples return. The story ends with 224 samples and seven accepted blinks.'
+];
+let current=-2;
+function refresh(){
+ play.textContent=film.ended?'Replay':film.paused?(film.currentTime>0?'Continue':'Play recording'):'Pause';
+ if(!film.currentTime && film.paused && current===-2)return;
+ let found=-1;
+ moments.forEach((btn,i)=>{if(film.currentTime>=Number(btn.dataset.at)-0.0001)found=i});
+ if(current===found)return;
+ current=found;
+ moments.forEach((btn,i)=>i===found?btn.setAttribute('aria-current','true'):btn.removeAttribute('aria-current'));
+ caption.textContent=descriptions[found]||'Pip finds the last spark of daylight. Balloon is highlighted.';
+}
+for(const name of ['playing','pause','ended','seeked','timeupdate'])film.addEventListener(name,refresh);
+for(const btn of moments){
+ btn.setAttribute('aria-controls','film');
+ btn.onclick=()=>{
+  film.pause();
+  // Seek just inside the displayed frame to avoid landing on the preceding one.
+  const at=Number(btn.dataset.at)+0.016;
+  film.currentTime=at;
+  refresh();
+ };
+}
+play.onclick=()=>{
+ if(!film.paused){film.pause();return}
+ if(film.ended)film.currentTime=0;
+ film.play().catch(e=>{if(e.name!=='AbortError')fallback.hidden=false});
+};
+speed.onclick=()=>{film.playbackRate=film.playbackRate===1?.5:1};
+film.onratechange=()=>speed.setAttribute('aria-pressed',String(film.playbackRate===.5));
+film.onerror=()=>fallback.hidden=false;
+if(film.error)fallback.hidden=false;
+</script>
+</body></html>
