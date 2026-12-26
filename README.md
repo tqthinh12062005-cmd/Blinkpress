@@ -1,17 +1,29 @@
-# Blinkpress · Living Comics
+# Blinkpress · One spark. Two endings.
 
-**Blinks choose the story. Breath moves the picture. Pulse lights the sky.** A cat named Pip has one spark of daylight left to deliver. Start his comic with your eyes and send the last panel to someone who can finish it with a single key.
+**I start a comic with my eyes. You finish it with a tap.** Pip has the last spark of daylight to deliver. Seven blinks gave a whale a garden. Give the same flower to the town and see what grows on the roofs.
 
-**[Watch the SmartSpectra recording](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/)** · [Try Living Comics](https://blinkpress-studio.pairedravioli32.chatgpt.site/living/) · [Finish my page](https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/pip/22) · [Run the webcam edition](#run-the-desktop-smartspectra-edition) · [Read on DEV](https://dev.to/quc_thnh_trnh/blinkpress-draw-a-four-panel-comic-with-six-blinks-1p5k)
+**[Watch the 50-second film](https://blinkpress-studio.pairedravioli32.chatgpt.site/film/)** · [Choose the last panel](https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/pip/22) · [Run the webcam edition](#run-the-desktop-smartspectra-edition) · [Read on DEV](https://dev.to/quc_thnh_trnh/blinkpress-draw-a-four-panel-comic-with-six-blinks-1p5k)
 
-[![A whale carries a garden beneath the moon. Four finished panels beside the live SmartSpectra trace at 14.275 seconds. Play the recording.](Blinkpress-Paired.jpg)](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/)
+[![Blinkpress. One spark, two endings. Pip takes a balloon over the hills and the spark opens into petals. Watch the film.](Blinkpress-Film.jpg)](https://blinkpress-studio.pairedravioli32.chatgpt.site/film/)
 
-## Two ways to see it
+## Follow the choices
 
-1. **[Real webcam recording, 17 seconds](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/)**. Follow three blink pairs through a tracking interruption. The original Windows session predates the animation controls and establishes blink input only.
-2. **[Interactive preview, simulated inputs](https://blinkpress-studio.pairedravioli32.chatgpt.site/living/)**. Drag the breathing and pulse sliders. Dispatch two taps about half a second apart. Now disconnect the motion inputs and do it again. The story still advances. [Watch the 18-second walkthrough](https://blinkpress-studio.pairedravioli32.chatgpt.site/living/Living-Comics-Preview.mp4) or open [the standalone preview](Blinkpress-Living.html) offline.
+| Film time | What to look for |
+| --- | --- |
+| 00:05 | **Windows webcam recording.** The yellow SmartSpectra trace drives the choices. A pause clears one unfinished pair. The next two blinks pick the flower. |
+| 00:22 | **Web studio.** The author passes the first two decisions to a new player. The QR code contains just a story link. |
+| 00:30 | **Mobile browser emulation.** A tap gives the flower to the town. The original whale ending stays intact. |
+| 00:40 | **The illustrated page.** Save the new comic as a PNG, or scan the last invitation to draw your own ending. |
 
-The new desktop edition connects the camera to four SmartSpectra fields. The multi-signal path has passed [software checks](VALIDATION.md#living-comics). A physical webcam run with all four fields is still pending.
+[Film MP4](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Film.mp4) · [English captions](Blinkpress-Film.vtt) · [Check all 76 original frames](VALIDATION.md#checking-the-film) · [Original 17-second recording](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/)
+
+The film includes the complete blink recording from 5.000 to 22.072 seconds. The web scenes are separate demonstrations. The QR was decoded in software. No physical phone or live breathing and pulse measurements were used for these scenes.
+
+## Living Comics
+
+[Try the interactive preview](https://blinkpress-studio.pairedravioli32.chatgpt.site/living/) with **simulated inputs**. Change the breathing and pulse sliders. Tap twice about half a second apart. Now disconnect the motion inputs and do it again. The story still advances. [Watch the 18-second walkthrough](https://blinkpress-studio.pairedravioli32.chatgpt.site/living/Living-Comics-Preview.mp4) or open the [standalone preview](Blinkpress-Living.html).
+
+The optional four-field desktop integration has passed [software checks](VALIDATION.md#living-comics). A simultaneous physical webcam run is still pending.
 
 ## What moves each panel
 

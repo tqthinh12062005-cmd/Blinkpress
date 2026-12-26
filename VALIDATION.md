@@ -1,5 +1,19 @@
 # Reproducing a run
 
+## Checking the film
+
+[One spark. Two endings.](https://blinkpress-studio.pairedravioli32.chatgpt.site/film/) is a 50-second edit. Download the repository or place [verify-film.cjs](verify-film.cjs), Blinkpress-Paired.mp4 and Blinkpress-Film.mp4 in one folder. With Node.js, FFmpeg and ffprobe on your path, run this offline from that folder.
+
+```sh
+node verify-film.cjs
+```
+
+The source MP4 has no audio. From 5.000 s up to 22.072 s the film keeps the entire Windows picture track at its original pace. All **76 decoded frames** match the published MP4, including both tracking pauses. Maximum timestamp difference after removing the five-second offset was **0 ms**. The check compares decoded frames and times. It cannot establish device identity or measurement accuracy. OpenAI Sound generated the instrumental score added in editing.
+
+The later scenes use desktop and mobile browser screenshots of Blinkpress with illustrated device frames and touch markers. The mobile test used Chromium touch emulation at 390 × 844 CSS pixels. Starting at [Pip 22](https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/pip/22), a tap on The town produced [Pip 223](https://blinkpress-studio.pairedravioli32.chatgpt.site/#story/pip/223), a 2880 × 1920 comic and a 1800 × 1200 postcard. The QR codes at 26.5 s and 47.8 s decoded in software to the original invitation. The illustrated views demonstrate two endings. No physical phone scan, second player or additional biometric measurement is claimed.
+
+For offline viewing, keep Blinkpress-Film.html beside its MP4, JPG and VTT. Some browsers restrict file-based caption tracks. The [hosted player](https://blinkpress-studio.pairedravioli32.chatgpt.site/film/) includes captions and an English transcript.
+
 ## SmartSpectra webcam recording
 
 **[Step through the eight moments](https://blinkpress-studio.pairedravioli32.chatgpt.site/watch/)** · [English descriptions](Blinkpress-Paired.vtt) · [Guided recorder source](https://github.com/tqthinh12062005-cmd/Blinkpress/tree/33742c723626b1d0fcf18e75c6ceaa2d18840310)
