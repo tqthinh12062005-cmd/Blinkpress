@@ -12,7 +12,18 @@
   <div class="brand"><svg viewBox="0 0 56 42" aria-hidden="true" width="49" height="40"><path d="M1 22Q28 -12 55 22Q28 54 1 22Z" fill="#dc492c"/><circle cx="28" cy="22" r="10" fill="#102b35"/><path d="M28 15Q29 21 34 22Q29 23 28 29Q27 23 22 22Q27 21 28 15" fill="#fff3d4"/><path d="M16 9l-4-5M28 5V0M40 9l4-5" stroke="#102b35" stroke-width="2.4"/></svg>Blinkpress</div>
   <nav aria-label="Studio"><button id="help">How to play</button><button id="tune">Settings</button>
   <button id="camera" class="primary"><svg width="20" height="18" viewBox="0 0 22 18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="1" y="3" width="13" height="12" rx="2"/><path d="M14 7L21 3V15L14 11Z"/></g></svg><span id="camText">Use camera</span></button></nav>
-</div></header>
+</div>
+<div id="coach" hidden>
+  <div class="wrap coachRow">
+    <div id="coachMeter"><b id="coachStatus"></b><span id="coachSteps" aria-hidden="true"><i></i><i></i><i></i></span></div>
+    <div id="coachPrompt" role="status" aria-live="polite" aria-atomic="true"><strong id="coachLine"></strong><span id="coachNote"></span></div>
+    <div id="pairCue" hidden aria-hidden="true">
+      <span id="pairTitle"></span><div class="twoDots"><b>1</b><b>2</b></div>
+    </div>
+    <button type="button" id="coachRetry" hidden>Try again</button>
+  </div>
+</div>
+</header>
 <main class="wrap">
  <div class="mast">
   <div><div class="eyebrow"><span class="cross">*</span> Hands-free comic studio</div><h1>The Night Post</h1></div>
@@ -45,8 +56,8 @@
   <h2 id="quickTitle">Six blinks, one comic.</h2>
   <div class="quickSteps">
     <div><b id="firstStep">01 &nbsp; Connect</b><span id="firstHint">Sign in on Presage. Blinkpress retrieves the key for you.</span></div>
-    <div><b>02 &nbsp; Blink</b><span>Wait for REC. Blink twice to choose. Repeat for three choices.</span></div>
-    <div><b>03 &nbsp; Review</b><span>Stay on this tab. Your video downloads after the last panel.</span></div>
+    <div><b>02 &nbsp; Blink</b><span>Wait for REC. Blink twice, then rest. Repeat for all three choices.</span></div>
+    <div><b>03 &nbsp; Review</b><span>At 3/3 stay in view for four seconds. Your video saves automatically.</span></div>
   </div>
   <div class="accountRow" id="accountRow">
     <span id="accountState" role="status">Checking this device…</span>
@@ -55,7 +66,7 @@
   </div>
   <p id="signupHelp" hidden>Enter your details on Presage and activate the account by email. Return here to connect. Blinkpress never needs your password.</p>
   <p class="routeHint">First highlights &nbsp; <b>Balloon → A flower → The whale</b></p>
-  <p>Only your artwork and blink trace appear in the clip. No face or audio is recorded. Nothing is published automatically.</p>
+  <p>The clip shows story choices, counts and your blink trace. No face or audio is recorded. Nothing is published automatically.</p>
   <details id="quickDetails">
     <summary>Account, recording &amp; privacy</summary>
     <p>Use a physical camera, alone in frame. Presage processes face images on this device. Only blink detection is requested. Account, usage and device metadata can be processed in the US. The SDK can send derived measurements for automatic AI Insights. Diagnostic telemetry is off. Usage may consume credits. <a target="_blank" rel="noreferrer" href="https://presagetech.com/legal/privacy-policy#b">Read the SDK policy</a>.</p>
@@ -79,10 +90,11 @@
 <dialog id="takeReview" aria-labelledby="takeTitle">
   <button class="x" aria-label="Close">×</button>
   <div class="eyebrow">Local review &nbsp; / &nbsp; Camera off</div>
-  <h2 id="takeTitle">Your comic is ready.</h2>
-  <video id="takeVideo" playsinline controls preload="metadata" aria-label="Review recording"></video>
+  <h2 id="takeTitle">3/3 choices recorded</h2>
+  <p id="routeTaken"></p>
+  <video id="takeVideo" muted playsinline controls preload="metadata" aria-label="Review recording"></video>
   <p id="takeDetails"></p>
-  <p>Check the whole clip before sharing. The video includes your blink trace. It stays on this device until you choose to share it.</p>
+  <p>Review all four panels and your blink trace before sharing. The recording stays on this device until you share it.</p>
   <div class="quickActions"><a id="takeSave" download>Save another copy</a><button id="shareTake" hidden>Share video…</button><button class="primary done">Done</button></div>
 </dialog>
 <dialog id="instructions" aria-labelledby="ht"><button class="x" aria-label="Close">×</button><h2 id="ht">Six blinks, one comic.</h2>

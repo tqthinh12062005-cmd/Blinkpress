@@ -322,6 +322,9 @@
       const s = session;
       if (!s || s.ending) return;
       s.ending = true;
+      const final = read();
+      s.finalPrints = final.prints;
+      s.finalRoute = final.route.slice();
       clearTimeout(s.loop);
       clearTimeout(s.limit);
       s.duration = Math.max(1, Math.round(performance.now() - s.started));
@@ -350,14 +353,19 @@
         try { link.click(); } finally { link.remove(); }
         setTimeout(() => URL.revokeObjectURL(url), 60000);
         session = null;
+        const reason = s.error || (!decodes
+          ? 'The first frame could not be checked. Try another take in Chrome or Edge.'
+          : s.finalPrints < 3
+            ? 'Recording ended before three choices. Keep the tab open until it saves automatically.'
+            : s.check.failed
+              ? 'The signal or a story step could not be verified. Keep the camera steady through the ending.'
+              : 'The ending was cut short. Stay in view until the automatic download.');
         const message = complete
           ? 'Three paired choices and the ending were shown. Check Downloads or save another copy.'
-          : s.error ? 'Partial take. ' + s.error
-          : !decodes ? 'Partial take. Playback or artwork could not be verified. Review the WebM.'
-          : 'Partial take. Finish three pairs and keep the signal steady through the ending.';
-        notify(message, false);
+          : 'Partial take · ' + s.finalPrints + ' / 3 choices. ' + reason;
+        notify(message, false, complete ? null : { n: s.finalPrints, reason });
         if (complete) {
-          window.dispatchEvent(new CustomEvent('blinkpress:completed', { detail: { blob, ...complete } }));
+          window.dispatchEvent(new CustomEvent('blinkpress:completed', { detail: { blob, route: s.finalRoute, ...complete } }));
         }
       } catch {
         session = null;

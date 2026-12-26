@@ -2,6 +2,48 @@
 
 ## SmartSpectra webcam recording
 
+**[Watch the full story](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial-3of3.mp4)** · [Original WebM](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial-3of3.webm) · [Looping preview](Blinkpress-Partial-3of3.gif) · [Camera adapter](sensor.cjs) · [Pair logic](input.js) · [Recorder](recorder.js)
+
+The Windows recorder shows **SmartSpectra Node SDK 3.5.0** and the yellow `face.blinking.detected` trace. The story reaches **3/3** at 9.550 s. The recording retains the **Partial** label because the signal pauses during the separate ending check. All four panels remain on screen through the last frame.
+
+### Reading the trace
+
+These times identify the first video frames showing each state. The switch uses source timestamps from the SDK. A video frame can cover several samples. Differences between presentation times cannot measure the exact interval between two detections.
+
+| Video time | Samples | Accepted blinks | What the viewer sees |
+| ---: | ---: | ---: | --- |
+| 0.000 s | 1 | 0 | The marker highlights Balloon. Pip waits on the roof. |
+| 1.542 s | 28 | 1 | The first blink holds Balloon. |
+| 3.031 s | 69 | 1 | The hold expires. The count stays at 0/3. |
+| 3.474 s | 81 | 2 | A new hold starts on Balloon. |
+| 3.709 s | 85 | 3 | **1/3** · Pip flies above the hills in a balloon. |
+| 6.019 s | 135 | 4 | A flower is held. |
+| 7.468 s | 170 | 5 | **2/3** · The spark opens into petals. |
+| 9.287 s | 204 | 6 | The whale is held. |
+| 9.550 s | 210 | 7 | **3/3** · LIVE / CAMERA, STORY COMPLETE and the four panels of print 221 appear together. |
+| 9.833 s | 216 | 7 | The live trace continues alongside the completed page. |
+| 10.055 s | 216 | 7 | WAITING FOR SIGNAL replaces the live label. The trace clears. |
+| 13.180 s | 219 | 7 | LIVE / CAMERA returns. |
+| 13.383 s | 224 | 7 | The final frame still shows the completed page. |
+
+**Seven accepted blinks.** The first hold expires. Each of the next three pairs changes the story. The chart shows the incoming flags, while the counter advances only when the [switch](input.js) accepts a hold or a confirmation. At 7.769 s another pulse is visible during the cooldown. The counter stays at five.
+
+**One second of follow-through.** The [recorder](recorder.js) runs a second switch against the sample stream. It checks each panel change and requires new samples and a continuous trace through at least the first second of the finished page. The waiting indicator appears 0.505 s after the first finished frame. Recovery cannot retroactively pass that check. The video does not establish the cause of the interruption, authenticate the physical device or measure detection accuracy.
+
+### Check the original file
+
+The published WebM is byte-for-byte the uploaded recording with a shorter name. All 60 frames decode at 1280 × 720. The 13.483-second clip has one VP8 video stream, no audio track and no visible face or credentials. The [MP4](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial-3of3.mp4) preserves the resolution, duration and all 60 presentation timestamps. Its [poster](Blinkpress-Partial-3of3.jpg) is the frame at 9.550 s. The looping GIF uses every frame with timestamps rounded to hundredths of a second.
+
+```sh
+ffprobe -v error -count_frames -show_entries stream=codec_name,width,height,nb_read_frames:format=duration Blinkpress-Partial-3of3.webm
+ffmpeg -v error -xerror -i Blinkpress-Partial-3of3.webm -fps_mode passthrough -enc_time_base 1:1000 -f null -
+sha256sum Blinkpress-Partial-3of3.webm
+```
+
+Expected SHA-256 for the 13.483-second WebM is `51831e6cd031c234901b9faaf273c5df2628a05558ebcb333d851f40b00bef24`.
+
+### Earlier take
+
 [Open the original WebM](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial.webm) · [Looping preview](Blinkpress-Partial.gif) · [Camera adapter](sensor.cjs) · [Pair logic](input.js) · [Recorder](recorder.js)
 
 The creator recorded a short session on Windows. Follow the yellow `face.blinking.detected` trace under **SmartSpectra Node SDK 3.5.0**. The table reports what is visible in individual frames. Times are video presentation timestamps, so subtracting them does not give the exact interval between SDK detections.
@@ -39,9 +81,9 @@ The automated checks ran separately on Linux x64 with Node 24 and SmartSpectra 3
 | Device discovery | The SDK returned **0 cameras**. The strict check exited with code 2. No permission or account test was attempted. |
 | `npm test` | **62 passed, 0 failed** with controlled inputs. Four delayed observations from a period of invalid tracking produced zero choices. Three valid pairs in synthetic SDK messages produced three choices. |
 | Local Chromium 141, synthetic events | A 940 ms source interval still paired when the browser received the edges more than 1.1 seconds apart. Enter and Space could not advance the story during recording. |
-| Local recorder, synthetic events | With MediaRecorder and canvas stream capture disabled, Chromium produced a 14-frame Partial after one choice and a 61-frame Paired after three choices. Both VP8 WebM files decoded at 1280 × 720 with no audio track. These synthetic test clips were deleted. |
+| Local recorder, synthetic events | With MediaRecorder and canvas stream capture disabled, Chromium produced a 14-frame Partial after one choice and a 72-frame Paired after three choices. Both VP8 WebM files decoded at 1280 × 720 with no audio track. These synthetic test clips were deleted. |
 
-The cleanly extracted desktop ZIP loaded SmartSpectra on Linux x64, checked the native codec and passed all 62 software tests. The webcam excerpt above came from a separate Windows session. The full hardware checklist below remains open.
+The cleanly extracted desktop ZIP loaded SmartSpectra on Linux x64, checked the native codec and passed all 62 software tests. The Windows recordings above came from separate sessions. The three-choice take shows the full story with an interruption during the ending check. The automated tests do not certify the camera or the account.
 
 Nine additional Chromium scenarios used simulated authorization, a test credential store and synthetic input. They covered registration navigation, successful sign-in and recording, a return visit with a saved key, opting out of storage, missing stable samples, storage errors, denied authorization and a mismatched callback. No actual account was created, no real API key was retrieved and OS credential persistence was not verified.
 
@@ -73,7 +115,7 @@ The [second test](portrait-check.cjs) reads the saved trace, encodes each sample
 | Flower | 8,040 | 8,680 | 640 ms | 00:19.68 |
 | Whale | 11,960 | 12,840 | 880 ms | 00:23.84 |
 
-Both tests passed on the development machine. The film uses the measured actions to time its story panels. The test asserts the action sequence, while the film supplies the highlighted options. Live Presage authentication, webcam capture and native detection remain unverified.
+Both tests passed on the development machine. The film uses the measured actions to time its story panels. The test asserts the action sequence, while the film supplies the highlighted options. This portrait test does not exercise live Presage authentication, webcam capture or native detection.
 
 ## Reproduce the synthetic demo
 
@@ -134,7 +176,7 @@ Use Node 24 and run `npm ci --ignore-scripts`, `npm run doctor` and `npm test`. 
 
 ## Hardware acceptance checklist
 
-Use this procedure to evaluate a complete three-choice run with a consenting adult on an authorized computer. The short recording above covers the first choice.
+Use this procedure to evaluate a complete three-choice run with a consenting adult on an authorized computer. The newest recording above shows all three choices. It did not pass the continuous-signal ending check.
 
 ### Complete live recording
 

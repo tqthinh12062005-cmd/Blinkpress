@@ -33,6 +33,71 @@
   const returnKey = 'blinkpress-local-return';
   const quickBox = $('quick');
   let videoReady = false;
+  let endingUntil = 0, coachKey = '', partial = null;
+  const coach = $('coach');
+  // The cue follows confirmed panel changes and the real switch state.
+  // Visual prompts never write to the input stream or the recording.
+  let interrupted = '';
+  const pairCue = $('pairCue');
+  function cue(stage, done, title, note, count) {
+    const key = [stage, done, title, note, count].join('|');
+    if (key === coachKey) return;
+    coachKey = key;
+    coach.hidden = false;
+    coach.dataset.step = stage;
+    $('coachRetry').hidden = stage !== 'partial';
+    $('coachStatus').textContent = count;
+    pairCue.hidden = !['pair','again','rest','end'].includes(stage);
+    if (!pairCue.hidden) {
+      $('pairTitle').textContent = stage === 'end' ? 'COMPLETE' :
+        stage === 'rest' ? 'CONFIRMED' : 'PAIR ' + (done + 1) + ' OF 3';
+      const hits = stage === 'again' ? 1 : stage === 'pair' ? 0 : 2;
+      pairCue.querySelectorAll('b').forEach((dot, i) => {
+        dot.classList.toggle('hit', i < hits);
+        dot.textContent = i < hits ? '✓' : String(i+1);
+      });
+    }
+    $('coachLine').textContent = title;
+    $('coachNote').textContent = note;
+    Array.from($('coachSteps').children).forEach((el,i)=>el.classList.toggle('printed', i < done));
+  }
+  function updateCoach(now) {
+    if (!quickMode) return;
+    if (!live) {
+      if (partial) {
+        cue('partial', partial.n, 'Partial recording · ' + partial.n + ' of 3 choices',
+          partial.reason, 'CAMERA OFF');
+      } else if (!coach.hidden) { coach.hidden = true; coachKey = ''; }
+      return;
+    }
+    const n = votes.length;
+    const count = 'REC  ' + n + ' / 3';
+    if (!ready || live.auto) {
+      cue('wait', n, live.auto ? 'Look straight at the camera' : 'Signal paused',
+        signalMessage || 'Wait for REC before starting your first pair.', 'WAIT');
+    } else if (locked) {
+      const seconds = Math.min(4, Math.max(1, Math.ceil((endingUntil-now-50)/1000)));
+      cue('end', n, 'Story complete · Hold still for ' + seconds + (seconds === 1 ? ' second' : ' seconds'),
+        'Keep this tab open. Recording stops and saves automatically.', count);
+    } else if (sw.last < sw.lockUntil) {
+      cue('rest', n, 'Choice confirmed · Rest', (3 - n) + (n === 1 ? ' choices' : ' choice') + ' left. Wait for the green prompt.', count);
+    } else {
+      const title = labels()[focus];
+      const utility = title === 'Stop camera' || title === 'Undo last panel';
+      if (armedAt !== null) {
+        cue('again', n, 'Blink again for ' + title, utility ? 'Wait to cancel. Your recording will continue.' :
+          'Open your eyes, then blink once more. Wait to cancel.', count);
+      } else if (utility) {
+        cue('wait', n, title + ' is highlighted', 'Wait for a story choice to continue. Two blinks activate this control.', count);
+      } else {
+        cue('pair', n, 'Blink twice for ' + title,
+          'About half a second apart. Wait for the next prompt before repeating.', count);
+      }
+    }
+  }
+  $('coachRetry').onclick = () => {
+    if (!live && !recorder.isFinalizing()) showQuick();
+  };
   let connecting = false, currentMode = 'checking', entryVersion = 0;
   const returning = () => currentMode === 'saved' || currentMode === 'configured';
   function quickStatus(text) {
@@ -48,7 +113,7 @@
   function accountView(mode) {
     currentMode = mode;
     const known = returning();
-    $('quickTitle').textContent = known ? 'Ready when you are.' : 'Six blinks, one comic.';
+    $('quickTitle').textContent = 'Three pairs, one comic.';
     $('accountState').textContent = {
       checking: 'Checking this device…', saved: 'Presage key saved on this device',
       empty: 'New to Presage?', configured: 'Using a configured local key',
@@ -69,6 +134,8 @@
   }
   async function showQuick(message = '') {
     if (live || recorder.isFinalizing()) return;
+    partial = null;
+    updateCoach(performance.now());
     const entry = ++entryVersion;
     $('quickAgree').checked = $('remember').checked = false;
     $('quickFallback').open = $('quickDetails').open = false;
@@ -190,13 +257,15 @@
     reviewURL = URL.createObjectURL(detail.blob);
     $('takeVideo').src = $('takeSave').href = reviewURL;
     $('takeSave').download = 'Blinkpress-Paired.' + (detail.blob.type.includes('mp4') ? 'mp4' : 'webm');
-    $('takeDetails').textContent = detail.blinks + ' accepted blinks · 3 choices · Check Downloads for Blinkpress-Paired.';
+    $('routeTaken').textContent = detail.route.map((v,i) => choices[i][v]).join(' → ');
+    $('takeDetails').textContent = detail.blinks + ' accepted blinks · 3 choices · Check Downloads for Blinkpress-Paired. If missing, use Save another copy.';
     try {
       const mime = detail.blob.type.includes('mp4') ? 'video/mp4' : 'video/webm';
       reviewFile = new File([detail.blob], $('takeSave').download, { type: mime });
       $('shareTake').hidden = !(navigator.share && navigator.canShare?.({ files: [reviewFile] }));
     } catch { $('shareTake').hidden = true; }
     show('takeReview');
+    if (!$('reduce').checked) $('takeVideo').play().catch(() => {});
   });
   const dialogOpen = () => Boolean(document.querySelector('dialog[open]'));
   const labels = () =>
@@ -250,7 +319,10 @@
       armed: armedAt !== null,
       finished: votes.length === 3,
     }),
-    notify: (msg, on) => {
+    notify: (msg, on, report) => {
+      if (quickMode && report) {
+        partial = { ...report, reason: [interrupted, report.reason].filter(Boolean).join(' ') };
+      }
       note(msg);
       $('record').textContent = on ? 'Stop & save' : 'Record demo';
       $('record').classList.toggle('active', on);
@@ -270,6 +342,8 @@
     const rec = recorder.isRecording() || !!live?.auto,
       held = armedAt !== null;
     document.body.classList.toggle('live', !!live);
+    document.body.classList.toggle('coaching', !!live && quickMode);
+    updateCoach(performance.now());
     $('camera').classList.toggle('active', !!live);
     $('camera').disabled = !live && recorder.isFinalizing();
     $('camText').textContent = live ? 'Stop camera' : offline ? 'Live setup' : quickMode ? 'Record with camera' : 'Use camera';
@@ -283,7 +357,7 @@
     $('traceBox').hidden = $('liveTools').hidden = !live;
     $('source').textContent = live ? (ready ? (recorder.isRecording() ? 'REC · SmartSpectra · Live' :
       'SmartSpectra · Live') : 'Camera · Waiting') : 'Camera off';
-    $('count').textContent = live ? samples + ' samples · ' + blinks + ' blinks' : 'Practice';
+    $('count').textContent = live ? samples + (samples === 1 ? ' sample · ' : ' samples · ') + blinks + (blinks === 1 ? ' blink' : ' blinks') : 'Practice';
     $('action').textContent = live?.auto && ready
       ? 'Hold steady. Recording will begin automatically when REC appears.'
       : locked
@@ -429,6 +503,7 @@
     else votes.push(i);
     if (votes.length === 3 && recorder.isRecording()) {
       locked = true;
+      endingUntil = performance.now() + 4050;
       recordEnd = setTimeout(() => {
         recorder.stop();
         endLive('Camera off. Video processing…');
@@ -543,7 +618,7 @@
       }
       tapResult(r, now);
     }
-    $('count').textContent = samples + ' samples · ' + blinks + ' blinks';
+    $('count').textContent = samples + (samples === 1 ? ' sample · ' : ' samples · ') + blinks + (blinks === 1 ? ' blink' : ' blinks');
     recorder.sample(msg.at, msg.closed);
   }
   const post = (path, body, extra = {}) =>
@@ -556,6 +631,18 @@
   function endLive(reason = '') {
     if (!live) return;
     const prior = live;
+    // Keep the cause visible after the async exporter posts its final notice.
+    // Only fixed explanatory labels may be shown here, never raw callbacks.
+    if (prior.guide && (recorder.isRecording() || recorder.isFinalizing())) {
+      if (reason.includes('page was hidden')) interrupted = 'The tab was hidden.';
+      else if (/expired|timed out|connection to the local app/.test(reason)) interrupted = 'The local camera connection ended. Keep the launcher open.';
+      else if (/low frame|busy apps/i.test(reason)) interrupted = 'Brighten the room and close other camera apps.';
+      else if (/permission|camera access/i.test(reason)) interrupted = 'Check camera access and close other camera apps.';
+      else if (/SDK process|Camera session ended|service unavailable/i.test(reason)) interrupted = 'The camera service stopped. Relaunch if the problem continues.';
+      else if (/usage allowance/.test(reason)) interrupted = 'Check your remaining Presage credits.';
+      else if (/authentication failed/.test(reason)) interrupted = 'Reconnect with an active Presage key.';
+      else if (/network|service unavailable/i.test(reason)) interrupted = 'Check the network connection to Presage.';
+    }
     recordStarted = false;
     clearTimeout(recordEnd);
     clearInterval(prior.lease);
@@ -578,6 +665,9 @@
   async function begin(key, proof = '') {
     if (live || offline || recorder.isFinalizing() || document.hidden || (!key && !proof)) return;
     const id = (live = { abort: new AbortController(), started: performance.now(), auto: !!proof, guide: !!proof });
+    partial = null;
+    interrupted = '';
+    if (id.guide) window.scrollTo(0, 0);
     $('savedStatus').hidden = true;
     signalMessage = 'Starting SmartSpectra. Allow camera access if asked.';
     note('');
@@ -672,7 +762,7 @@
   };
   $('tune').onclick = () => show('settings');
   $('camera').onclick = () =>
-    live ? endLive('Camera stopped. Continue with manual controls.') :
+    live ? endLive('Camera stopped. For a new recording, select Record with camera and wait for REC.') :
       quickMode ? showQuick() : $('privacy').click();
   $('grant').onsubmit = (e) => {
     e.preventDefault();
@@ -864,6 +954,7 @@
   document.addEventListener('visibilitychange', () => (document.hidden ? hide() : resetInput()));
   window.addEventListener('pagehide', hide);
   function tick(now) {
+    if (quickMode && live) updateCoach(now);
     if (live?.auto && now - live.started > 90000) {
       endLive('Camera stopped.');
       if (!document.hidden) showQuick('No stable signal arrived in 90 seconds. Check permissions, lighting and camera access.');
@@ -903,7 +994,8 @@
   art.addEventListener('contextrestored', () => draw(art, votes));
   render();
   if (quickMode) {
-    $('speed').value = '5000';
+    $('speed').value = '8000';
+    setRange(170, 1500);
     const resumed = new URLSearchParams(location.search).get('result') === 'resume';
     if (!resumed) openQuickEntry();
     checkVideo().then(ok => {

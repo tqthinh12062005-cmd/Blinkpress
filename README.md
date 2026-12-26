@@ -4,15 +4,23 @@
 
 **[Download the SmartSpectra recorder for desktop](https://github.com/tqthinh12062005-cmd/Blinkpress/raw/refs/heads/main/Blinkpress-OneClick.zip)** · [Setup and recording](#run-the-desktop-smartspectra-edition) · [Verification checklist](VALIDATION.md)
 
-## Watch a blink pair lift Pip into the sky
+## Watch a whale grow a garden in 13 seconds
 
-[![SmartSpectra webcam recording. A single blink holds Balloon and times out. The next two blinks confirm Balloon and reveal the next panel.](Blinkpress-Partial.gif)](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial.webm)
+[![SmartSpectra gameplay. One blink expires. Three pairs choose a balloon, a flower and a whale. The comic reaches 3 of 3 before a brief signal pause.](Blinkpress-Partial-3of3.gif)](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial-3of3.mp4)
 
-**[Play the 5.93-second MP4](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial.mp4)** · [Original WebM](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial.webm) · [Frame-by-frame notes](VALIDATION.md#smartspectra-webcam-recording) · [Try the camera-free studio](https://blinkpress-studio.pairedravioli32.chatgpt.site/)
+**[Play the 13.48-second MP4](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial-3of3.mp4)** · [Original WebM](https://raw.githubusercontent.com/tqthinh12062005-cmd/Blinkpress/refs/heads/main/Blinkpress-Partial-3of3.webm) · [Frame-by-frame notes](VALIDATION.md#smartspectra-webcam-recording) · [Try the camera-free studio](https://blinkpress-studio.pairedravioli32.chatgpt.site/)
 
-Watch the yellow `face.blinking.detected` trace from **SmartSpectra Node SDK 3.5.0**. The first blink holds Balloon. The hold expires and Pip stays put. The next two blinks arrive close together. At **2.87 s**, the sky fills with a red balloon and the question changes.
+The first blink leaves Pip on the roof. Watch the yellow `face.blinking.detected` trace from **SmartSpectra Node SDK 3.5.0**. One blink holds Balloon, then the hold expires. The next six accepted blinks print a four-panel story.
 
-The desktop recorder labels this webcam take **Partial**. It ends at **122 samples, 3 blinks and 1 of 3 choices**. The GIF loops the same 30 frames. The original contains the game and blink trace, with no face or audio. The separate animations below show a full story with simulated input.
+| First frame showing the choice | What changes on the page |
+| --- | --- |
+| 3.709 s · 1/3 | **Balloon** carries Pip above the sleeping hills. |
+| 7.468 s · 2/3 | **A flower** opens where the spark used to be. |
+| 9.550 s · 3/3 | **The whale** receives a floating garden. All four panels of print 221 appear together. |
+
+**Why the file says Partial.** The game shows **STORY COMPLETE** while the camera signal is active. The recorder also checks for a full second of continuing samples after the last choice. The signal pauses at 10.055 s and resumes at 13.180 s. The finished page stays on screen. The last frame shows **224 samples and 7 accepted blinks**. This recording shows all three choices and retains its original Partial status.
+
+The clip contains the artwork and blink trace, with no face, audio or credentials. The earlier [one-choice take](VALIDATION.md#earlier-take) and the animations below are separate recordings.
 
 ## Six blinks, one comic · Animated walkthroughs
 
@@ -50,7 +58,7 @@ To play offline, open [Blinkpress-Studio.html](Blinkpress-Studio.html) on GitHub
 
 ### Tune your timing
 
-Open **Tune timing** on the web or **Settings → Calibrate with three pairs of taps** in the desktop studio. Try three pairs at a comfortable pace. Apply the proposed minimum and maximum gaps, or set your own. The suggestion extends the shortest and longest intervals by 120 ms and rounds outward to 50 ms steps within the supported bounds. Intervals stay in browser memory. Reload to restore the defaults of 170–1050 ms.
+Open **Tune timing** on the web or **Settings → Calibrate with three pairs of taps** in the desktop studio. Try three pairs at a comfortable pace. Apply the proposed minimum and maximum gaps, or set your own. The suggestion extends the shortest and longest intervals by 120 ms and rounds outward to 50 ms steps within the supported bounds. Intervals stay in browser memory. Reload to restore the 170–1050 ms default in the web studio and manual desktop mode. The guided desktop recorder starts with an eight-second scan and a 170–1500 ms window.
 
 This is a timing aid. Taps do not measure blink physiology or establish a user’s intent. A tighter range may reject intended pairs. The desktop studio uses these settings for live input and practice. The public website has no camera path.
 
@@ -93,7 +101,7 @@ Use a trusted computer, a physical webcam, internet access and a current desktop
 1. [Download Blinkpress-OneClick.zip](https://github.com/tqthinh12062005-cmd/Blinkpress/raw/refs/heads/main/Blinkpress-OneClick.zip) and extract the **whole folder** to a writable location. Keep the `studio` folder beside the launchers. Allow about 1 GB of free space.
 2. On Windows 10 or 11 (Intel or AMD x64), open **Start.cmd**. On macOS (Apple Silicon), open **Start.command**. On Linux (glibc 2.35+, x64 or ARM64), run `sh Start.command` from the extracted folder. Leave the terminal open.
 3. On first use, select **Create Presage account** if needed. Register and activate your email directly with [Presage](https://physiology.presagetech.com/auth/register), then return to the studio. Read **Account, recording & privacy**. If you are 18 or older and agree, select the consent box and **Connect & record**. Sign in on Presage and grant read access to your existing key. Allow the operating system camera prompt if it appears.
-4. Stay alone in frame in even light. When **REC** appears, blink twice about half a second apart to confirm the highlighted option. Wait at least a second before the next pair. Repeat for all three choices. The first highlights are **Balloon → A flower → The whale**. Wait for the marker to move if you prefer another path.
+4. Stay alone in frame in even light. The guide shows two dots for the current pair and counts confirmed choices. When **REC** appears, blink twice about half a second apart to confirm the highlighted option. Wait at least a second before the next pair. Repeat for all three choices. The first highlights are **Balloon → A flower → The whale**. Wait for the marker to move if you prefer another path.
 5. Face the webcam for four more seconds after the comic appears. To stop early, choose **Stop camera** or press Esc. The camera stops and the browser offers a silent 720p WebM. Review the entire clip. The video contains the artwork, choices, blink trace and counts. It excludes webcam footage, audio and credentials. Blinkpress never posts it automatically.
 
 **Returning to a private computer.** Choose **Remember this device** during first setup to save the key in the operating system’s credential store after the first stable sample. With a valid saved key, opening the launcher and selecting **Enable camera & record** starts the next session. If storage is unavailable, reconnect each time. If browser sign-in fails, expand **Use a key manually** and enter your own key only in the local studio. Never send a key to a judge or post it in a repository.
@@ -155,7 +163,7 @@ The decoder sorts batched detections by SDK timestamp and drops duplicates. The 
 
 ## Consent and data handling
 
-The creator chose to share the short webcam recording above and its looping preview. Both show blink timing and counts. Public copies can persist in downloads, caches and Git history. The portrait and illustrated films and their reproduction scripts need no camera access. [Blinkpress-Local.html](Blinkpress-Local.html) contains the separate MediaPipe edition used by the drawing test. If you open it directly, webcam play is optional. The desktop Presage edition has its own consent flow.
+The creator chose to share both webcam sessions and their looping previews. They show blink timing and counts. Public copies can persist in downloads, caches and Git history. The portrait and illustrated films and their reproduction scripts need no camera access. [Blinkpress-Local.html](Blinkpress-Local.html) contains the separate MediaPipe edition used by the drawing test. If you open it directly, webcam play is optional. The desktop Presage edition has its own consent flow.
 
 - **Before capture** each camera session requires an adult’s consent. The guided recorder asks for permission to process camera input and record the blink trace together. Manual mode asks separately before recording. The browser is a local controller. The native SDK opens the camera and uses no microphone. The local HTTP server is intended for one trusted computer. Do not expose it through a tunnel or reverse proxy.
 - **Account access.** Guided sign-in opens Presage in your browser. Blinkpress asks the [SmartSpectra MCP service](https://presagetech.com/docs/smartspectra-sdk/mcp-server) for `api_keys:read` and calls only `api_keys.get`. Sign-in uses a short-lived return identifier in this tab’s session storage. The local Node process handles OAuth tokens in memory. Blinkpress never requests your Presage password or rotates your key. You can instead supply your own key locally.
@@ -168,7 +176,7 @@ The creator chose to share the short webcam recording above and its looping prev
 
 ## Tests and limitations
 
-`npm run doctor` loads the pinned native library, checks the real codec and counts devices with `SmartSpectraSDK.availableCameras()`. No camera is opened. For a stricter device check, run `npm run doctor -- --require-camera`. Exit code 2 means the SDK did not list a camera or enumeration failed. An available device alone cannot establish permission, authentication or a live signal. `npm test` exercises the switch, the protobuf adapter with a fake device, loopback HTTP with an injected worker, simulated sign-in and simulated credential storage. See [test results and the hardware checklist](VALIDATION.md). The Linux test environment listed zero cameras. The separate Windows recording above shows one confirmed choice. A full three-choice webcam run remains untested here. Screen reader announcements are optional. There is no claim of efficacy or user-study validation.
+`npm run doctor` loads the pinned native library, checks the real codec and counts devices with `SmartSpectraSDK.availableCameras()`. No camera is opened. For a stricter device check, run `npm run doctor -- --require-camera`. Exit code 2 means the SDK did not list a camera or enumeration failed. An available device alone cannot establish permission, authentication or a live signal. `npm test` exercises the switch, the protobuf adapter with a fake device, loopback HTTP with an injected worker, simulated sign-in and simulated credential storage. See [test results and the hardware checklist](VALIDATION.md). The Linux test environment listed zero cameras. The separate Windows recording above shows all three choices. Its signal paused during the ending check. A video alone cannot establish which camera provided the input. Screen reader announcements are optional. There is no claim of efficacy or user-study validation.
 
 If preflight fails, install the supported Node architecture and run `npm ci` again. If startup fails, check the default camera in OS settings, close other camera apps, check internet, credits and blink entitlement, then reconnect. If the trace pauses, use frontal light and center one unobstructed face. Try a slower scan or a longer confirmation window. If the recorder fails, use a recent desktop Chrome or Edge, allow downloads, or record just the live app window with the key field closed. Manual controls work independently of the SDK.
 
